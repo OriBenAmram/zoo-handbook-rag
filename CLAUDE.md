@@ -60,9 +60,9 @@ Each phase: Essence, Owner decisions, steps.
 
 ### Phase 0 - Setup
 Essence: get the repo, the cloud project and the credentials working, so every later phase can run.
-- [ ] Check the folder (only `CLAUDE.md` expected); create repo structure, venv, `.gitignore`, `.env.example`, `requirements.txt`
-- [ ] BigQuery sandbox + dataset `zoo_handling_rag`; auth via `gcloud auth application-default login` (the owner has already installed gcloud and is signed in)
-- [ ] Smoke test: one query from Python
+- [x] Check the folder (only `CLAUDE.md` expected); create repo structure, venv, `.gitignore`, `.env.example`, `requirements.txt`
+- [x] BigQuery sandbox + dataset `zoo_handling_rag`; auth via `gcloud auth application-default login` (the owner has already installed gcloud and is signed in)
+- [x] Smoke test: one query from Python
 
 ### Phase 1 - Define (from the owner's documents) and create the zoo and the questions
 Essence: record the problem and success exactly as the owner defined them, then invent the zoo and its questions, with a hidden answer key for measuring.
