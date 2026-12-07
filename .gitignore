@@ -1,0 +1,24 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets
+.env
+*.json.key
+credentials*.json
+
+# Generated data (keep samples and folder markers)
+data/*
+!data/samples/
+!data/.gitkeep
+
+# Local vector DB
+chroma/
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
