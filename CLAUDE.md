@@ -115,7 +115,7 @@ Owner decisions: which chunking to keep; the threshold.
 - [x] Citation check: every cited id was retrieved, and the cited chunk contains the claim (spot-check 20)
 - [x] Updated-rule check: answers follow the newest document
 - [ ] Accuracy vs `truth.csv`, per category; 30-row hand-labeled golden set by the owner
-- [ ] Threshold sweep: auto-rate vs accuracy; choose and justify
+- [x] Threshold sweep: auto-rate vs accuracy; choose and justify
 - [ ] Fill `docs/showcase.md` and `docs/prompt-notes.md` (prompts that worked or failed)
 
 ### Phase 7 - Measure the owner's KPIs

@@ -106,3 +106,17 @@ def test_judge_respects_budget_and_skips_handoffs(tmp_path, monkeypatch):
     with pytest.raises(BudgetExceeded):
         judge.judge_rows(rows, gen, budget=0.25, cache_path=tmp_path / "j.jsonl")
     assert gen.calls <= 3 + 3  # stops submitting once over budget (up to workers-1 in flight)
+
+
+def test_sweep_and_choice():
+    from src.evaluate import choose_threshold, sweep
+    good = [row(qid=f"Q-{i}", route="human_review", reasons=["low_confidence"], conf=0.6) for i in range(7)]
+    bad = [row(qid="Q-b", conf=0.95, answer="wrong"), row(qid="Q-c", conf=0.6, answer="wrong", route="human_review",
+                                                          reasons=["low_confidence"])]
+    rows = enrich(good + bad, {})
+    res = sweep(rows, [0.5, 0.7])["parent_child"]
+    k50, k70 = res[0][1], res[1][1]
+    assert k50["answered"] == 9 and k70["answered"] == 1  # 0.6 rows answered only at 0.5
+    assert k70["accuracy"] == 0.0  # the confident wrong one is left
+    t, why = choose_threshold(res)
+    assert t == 0.5 and "highest accuracy" in why  # 7/9 beats 0/1; no threshold meets all targets

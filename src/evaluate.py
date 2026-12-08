@@ -197,6 +197,55 @@ def print_grounding(rows: list[dict]) -> None:
               f"old value as current: {r['judge'] and r['judge']['presents_superseded_as_current']}")
 
 
+def sweep(rows: list[dict], thresholds=None) -> dict:
+    """{strategy: [(threshold, kpis, meets_all)]}; routes recomputed from stored confidence, no new calls."""
+    from src.eval_config import TARGET_ACCURACY, TARGET_AUTO, TARGET_WRONG, THRESHOLDS
+    out = {}
+    for s in sorted({r["strategy"] for r in rows}):
+        sr = [r for r in rows if r["strategy"] == s]
+        res = []
+        for t in thresholds or THRESHOLDS:
+            k = kpis(sr, lambda r, t=t: route_at(r, t))
+            ok = {"auto": k["auto_handling"] >= TARGET_AUTO, "accuracy": k["accuracy"] >= TARGET_ACCURACY,
+                  "no_answer": k["no_answer_answered"] <= TARGET_WRONG}
+            res.append((t, k, ok))
+        out[s] = res
+    return out
+
+
+def choose_threshold(sweep_rows: list[tuple]) -> tuple[float, str]:
+    """On the tune half: the lowest threshold meeting all three targets (most automation).
+    If none does: the threshold with the highest accuracy (ties -> lower threshold)."""
+    meets = [t for t, _, ok in sweep_rows if all(ok.values())]
+    if meets:
+        return min(meets), "lowest threshold meeting all three targets on the tune half"
+    best = max(sweep_rows, key=lambda x: (round(x[1]["accuracy"], 4), -x[0]))
+    return best[0], "no threshold meets all targets on the tune half; highest accuracy chosen"
+
+
+def print_sweep(rows: list[dict]) -> dict:
+    """Tune half: sweep + choice per strategy. Test half: the chosen threshold, reported honestly."""
+    chosen = {}
+    for half in ("tune", "test"):
+        sw = sweep([r for r in rows if r["split"] == half])
+        for s, res in sw.items():
+            if half == "tune":
+                chosen[s] = choose_threshold(res)
+                print(f"\n=== sweep {s} (tune half, n={res[0][1]['n']})   auto>=60% / accuracy>=95% / no-answer answered<=5%")
+                print(f"{'thr':>5}{'auto':>8}{'accuracy':>10}{'wrong|ans':>11}{'no-ans ans':>12}{'answered':>10}  meets")
+                for t, k, ok in res:
+                    mark = "".join("✓" if ok[x] else "✗" for x in ("auto", "accuracy", "no_answer"))
+                    print(f"{t:>5.2f}{k['auto_handling']:>8.1%}{k['accuracy']:>10.1%}{k['wrong_among_answered']:>11.1%}"
+                          f"{k['no_answer_answered']:>12.1%}{k['answered']:>10}  {mark}")
+                print(f"chosen {chosen[s][0]:.2f}: {chosen[s][1]}")
+            else:
+                t = chosen[s][0]
+                k = next(k for tt, k, _ in res if tt == t)
+                print(f"TEST half {s} at {t:.2f}: auto {k['auto_handling']:.1%}  accuracy {k['accuracy']:.1%}  "
+                      f"no-answer answered {k['no_answer_answered']:.1%}  (n={k['n']})")
+    return chosen
+
+
 def spot_check(rows: list[dict], n: int = 20, seed: int = 7) -> list[dict]:
     """A fixed random sample of answered rows for a human citation spot-check."""
     import random
@@ -232,6 +281,7 @@ def main() -> None:
     print_buckets(rows)
     print_categories(rows)
     print_grounding(rows)
+    print_sweep(rows)
     for s in ("fixed", "parent_child"):
         k = kpis([r for r in rows if r["strategy"] == s])
         print(f"{s:<13} auto {k['auto_handling']:.1%}  accuracy {k['accuracy']:.1%}  "
