@@ -124,7 +124,7 @@ Owner decisions: whether any target changes now that we have real numbers; alert
 - [x] SQL views in `sql/` for every KPI in `docs/kpis.md`, target and actual side by side
 - [x] The acceptance checks from `docs/kpis.md` as pass/fail tests
 - [x] Alert rule: flag a day when a KPI crosses its threshold
-- [ ] Daily counts for the trend line
+- [x] Daily counts for the trend line
 - [ ] Export a small JSON snapshot to `site/data.json`
 
 ### Phase 8 - Interactive visual page
