@@ -123,7 +123,7 @@ Essence: compute exactly the KPIs the owner defined in `docs/kpis.md` from the r
 Owner decisions: whether any target changes now that we have real numbers; alert thresholds; owners.
 - [x] SQL views in `sql/` for every KPI in `docs/kpis.md`, target and actual side by side
 - [x] The acceptance checks from `docs/kpis.md` as pass/fail tests
-- [ ] Alert rule: flag a day when a KPI crosses its threshold
+- [x] Alert rule: flag a day when a KPI crosses its threshold
 - [ ] Daily counts for the trend line
 - [ ] Export a small JSON snapshot to `site/data.json`
 
