@@ -139,12 +139,12 @@ Owner decisions: which 3 questions; style.
 ### Phase 9 - README
 Essence: the written story a reader understands in two minutes.
 - [ ] Problem, diagram (mermaid), how to run (including the optional live mode with a key), results with screenshots
-- [ ] KPI table from `docs/kpis.md`, target vs actual
-- [ ] Maturity table: levels 1 manual -> 2 scripted -> 3 automated with validation -> 4 monitored with feedback loop; mark where this project is and what level 4 needs
-- [ ] DMAIC mapping: Define = Phase 1, Measure = baseline and clean data, Analyze = Phase 6, Improve = RAG + validation, Control = Phase 7 (the owner provides the DMAIC write-up)
+- [x] KPI table from `docs/kpis.md`, target vs actual
+- [x] Maturity table: levels 1 manual -> 2 scripted -> 3 automated with validation -> 4 monitored with feedback loop; mark where this project is and what level 4 needs
+- [x] DMAIC mapping: Define = Phase 1, Measure = baseline and clean data, Analyze = Phase 6, Improve = RAG + validation, Control = Phase 7 (the owner provides the DMAIC write-up)
 - [ ] "Interesting things" section: short bullets of non-trivial learnings; the owner supplies the text (how cosine similarity works; a similarity score has no absolute meaning; top-k vs cutoff; the grounding test; chunking depends on document structure; found is not the same as correct). Add each with its measured result
-- [ ] "In production I would use": Dataflow for streaming ingest, Spanner or a graph API layer for serving, BigQuery `VECTOR_SEARCH` or a managed vector DB, orchestration and monitoring
-- [ ] Honest limits (synthetic data, small golden set, small embedding model)
+- [x] "In production I would use": Dataflow for streaming ingest, Spanner or a graph API layer for serving, BigQuery `VECTOR_SEARCH` or a managed vector DB, orchestration and monitoring
+- [x] Honest limits (synthetic data, small golden set, small embedding model)
 
 ## Running example (use it in every phase and show real versions of it in outputs)
 1. Raw staff form (JSON): `{"id":"Q-0412","ts":"2026-11-17T09:12:03Z","channel":"staff-form","subject":"Lemur feeding","body":"A visitor wants to give the lemurs some apple. Is that okay today?"}` (2026-11-17 is a Tuesday)
