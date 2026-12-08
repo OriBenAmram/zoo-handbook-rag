@@ -130,7 +130,7 @@ Owner decisions: whether any target changes now that we have real numbers; alert
 ### Phase 8 - Interactive visual page
 Essence: one page that tells the story and lets a visitor try it: pick one of three funny questions and watch what happens, or (locally, with a key) type their own.
 Owner decisions: which 3 questions; style.
-- [ ] Page contents: problem, pipeline diagram, KPI tiles, trend chart, the chunking comparison per case type, decisions and limits
+- [x] Page contents: problem, pipeline diagram, KPI tiles, trend chart, the chunking comparison per case type, decisions and limits
 - [ ] Demo: pick one of 3 preset funny questions (from `docs/showcase.md`); the page shows the question, what each chunking strategy retrieved, the final prompt, the model's answer, the validation result, and the scenarios we expected for each chunking and why
 - [ ] The 3 demos show real recorded outputs from actual runs (labeled as recorded); the page works as a static page with no key
 - [ ] Free-text box: only rendered when a local server is running and `ANTHROPIC_API_KEY` is set (small local server, e.g. Flask). Without a key the box is not rendered at all, so no part of the page is broken

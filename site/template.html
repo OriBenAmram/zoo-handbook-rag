@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zoo Handbook RAG: when should a bot answer, and when should a person?</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666; --grid: #e7e7e7; --axis: #c2c2c2;
+  --ring: rgba(11,11,11,0.10); --wash: rgba(11,11,11,0.04);
+  --s1: #257de0; --s2: #f47230;          /* fixed = slot 1 blue, parent-child = slot 2 orange */
+  --good: #0aac23; --good-text: #006c10; --critical: #dc3c3d; --warning: #fbb315;
+  --code: #f3f3f3;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --axis: #474747;
+    --ring: rgba(255,255,255,0.10); --wash: rgba(255,255,255,0.05);
+    --s1: #338ced; --s2: #e76624; --good-text: #53c556; --code: #222222;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1120px; margin: 0 auto; padding: 32px 20px 80px; }
+h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.01em; }
+h2 { font-size: 1.35rem; margin: 56px 0 6px; }
+h3 { font-size: 1.02rem; margin: 0 0 8px; }
+p.lead { color: var(--ink-2); font-size: 1.1rem; max-width: 760px; margin: 0 0 4px; }
+.sub { color: var(--ink-2); margin: 0 0 18px; max-width: 760px; }
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 18px; }
+.grid { display: grid; gap: 14px; }
+.g2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+.g3 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.g4 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.muted { color: var(--ink-2); }
+.small { font-size: .86rem; }
+.tag { display: inline-block; font-size: .78rem; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--ring); color: var(--ink-2); }
+.key { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; font-size: .88rem; color: var(--ink-2); }
+.key i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.status { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: .86rem; }
+.status.pass { color: var(--good-text); } .status.fail { color: var(--critical); }
+.tile .big { font-size: 1.7rem; font-weight: 650; line-height: 1.1; }
+.tile .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+th { color: var(--ink-2); font-weight: 600; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+button.pick { font: inherit; padding: 9px 14px; border-radius: 10px; border: 1px solid var(--ring); background: var(--surface);
+  color: var(--ink); cursor: pointer; }
+button.pick[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); font-weight: 600; }
+.demo-q { font-size: 1.15rem; font-weight: 600; margin: 4px 0; }
+.src { padding: 8px 0; border-top: 1px solid var(--grid); }
+.src:first-child { border-top: 0; }
+.bar { height: 6px; border-radius: 3px; background: var(--grid); margin: 4px 0; position: relative; overflow: hidden; }
+.bar span { position: absolute; inset: 0 auto 0 0; border-radius: 3px; }
+.cut { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--ink-2); }
+.answer { background: var(--wash); border-radius: 10px; padding: 12px; margin-top: 10px; }
+pre { background: var(--code); border-radius: 8px; padding: 10px; white-space: pre-wrap; word-break: break-word;
+  font: 12.5px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; max-height: 360px; overflow: auto; }
+details summary { cursor: pointer; color: var(--ink-2); font-size: .9rem; margin-top: 8px; }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--ring); border-radius: 8px;
+  padding: 8px 10px; font-size: .82rem; box-shadow: 0 4px 14px rgba(0,0,0,.12); display: none; white-space: nowrap; z-index: 5; }
+.svg-text { fill: var(--ink-2); font-size: 11px; }
+.svg-ink { fill: var(--ink); font-size: 11px; }
+.toggle { font: inherit; font-size: .82rem; background: none; border: 0; color: var(--ink-2); text-decoration: underline; cursor: pointer; padding: 0; }
+.diagram text { font-size: 12px; fill: var(--ink); }
+.diagram .lbl { fill: var(--ink-2); font-size: 11px; }
+.diagram rect { fill: var(--surface); stroke: var(--axis); }
+.diagram path { stroke: var(--axis); fill: none; stroke-width: 1.5; }
+textarea { width: 100%; font: inherit; padding: 10px; border-radius: 10px; border: 1px solid var(--ring); background: var(--surface); color: var(--ink); }
+footer { margin-top: 64px; color: var(--ink-2); font-size: .85rem; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <span class="tag">Portfolio project · invented zoo · real pipeline</span>
+    <h1>When should a bot answer a staff question, and when should a person?</h1>
+    <p class="lead">Zoo staff ask the same questions again and again; a senior guide checks the handbook and answers each one.
+      This bot answers from the staff handbook only when it has a source and enough confidence, and hands everything else to a person.</p>
+    <p class="sub small" id="meta"></p>
+  </header>
+
+  <section>
+    <h2>The pipeline</h2>
+    <p class="sub">Each question goes through the same steps. Any red flag sends it to a person.</p>
+    <div class="card">
+      <svg class="diagram" viewBox="0 0 1060 210" role="img" aria-label="Pipeline: staff form, clean, BigQuery, retrieve, prompt, model, validate, then answered or human review, then KPIs">
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+          <path d="M0,0 L10,5 L0,10" style="fill:var(--axis);stroke:none"/></marker></defs>
+        <g id="diagram-boxes"></g>
+      </svg>
+    </div>
+  </section>
+
+  <section>
+    <h2>Try it: three recorded questions</h2>
+    <p class="sub">Pick a question and see what each chunking strategy retrieved, the exact prompt, the model's answer and the
+      validation result. These are <strong>recorded outputs from the actual run</strong>, so the page works with no key.</p>
+    <div id="picker" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"></div>
+    <div id="demo"></div>
+    <div id="live" hidden style="margin-top:22px"></div>
+  </section>
+
+  <section>
+    <h2>Did it meet the targets?</h2>
+    <p class="sub">The owner's KPIs (from <code>docs/kpis.md</code>), measured on all 402 clean questions at the operating threshold 0.70.
+      Blue = fixed-size chunks, orange = parent-child.</p>
+    <div class="grid g4" id="tiles"></div>
+    <p class="small muted" id="acceptance" style="margin-top:10px"></p>
+  </section>
+
+  <section>
+    <h2>Daily trend: automatic handling</h2>
+    <p class="sub">Share of answerable questions that were answered automatically, per day (November 2026). Dashed line = 60% target.</p>
+    <div class="card">
+      <div><span class="key"><i style="background:var(--s1)"></i>Fixed-size</span><span class="key"><i style="background:var(--s2)"></i>Parent-child</span>
+        <button class="toggle" data-table="trend">Show as table</button></div>
+      <div class="chart" id="trend"></div>
+      <div id="trend-table" hidden></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Chunking: found is not the same as correct</h2>
+    <p class="sub">Per question type: how often the right document was retrieved, and how often the answer was actually right.
+      Read the two charts side by side; a big gap means "found, but the key fact got cut off or lost".</p>
+    <div class="grid g2">
+      <div class="card"><h3>Right document retrieved</h3><div class="chart" id="chart-hit"></div></div>
+      <div class="card"><h3>Answer correct</h3><div class="chart" id="chart-correct"></div></div>
+    </div>
+    <p class="small muted" style="margin-top:8px"><span class="key"><i style="background:var(--s1)"></i>Fixed-size</span><span class="key"><i style="background:var(--s2)"></i>Parent-child</span>
+      A = rule with a far exception, B = fact buried in a long logbook, C = many short fact sheets, updated = old document vs newer memo, mixed = needs two documents.
+      <button class="toggle" data-table="chunk">Show as table</button></p>
+    <div id="chunk-table" hidden class="card"></div>
+    <div class="card" style="margin-top:14px"><p class="small" style="margin:0"><strong>Read this before drawing conclusions:</strong>
+      the two strategies differ in two things at once: the size of the searched pieces (150 words vs about 60) and what the model reads
+      (the piece vs the whole section). These numbers compare two pipelines; they do not prove that returning the parent, on its own, causes the difference.</p></div>
+  </section>
+
+  <section>
+    <h2>Is the answer from the handbook, or from the model's head?</h2>
+    <p class="sub">The grounding test: one real question per handbook rule, asked three ways.</p>
+    <div class="grid g3" id="grounding"></div>
+  </section>
+
+  <section>
+    <h2>Where it fails</h2>
+    <p class="sub">Questions come from templates, so errors cluster by rule. Wrong automatic answers at threshold 0.70, worst rules first.</p>
+    <div class="card" id="rules"></div>
+  </section>
+
+  <section>
+    <h2>Choosing the confidence threshold</h2>
+    <p class="sub" id="sweep-sub"></p>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr))" id="sweep"></div>
+  </section>
+
+  <section>
+    <h2>One fix attempt (v2)</h2>
+    <div class="card" id="v2"></div>
+  </section>
+
+  <section>
+    <h2>Decisions and limits</h2>
+    <div class="grid g2">
+      <div class="card"><h3>Decisions</h3><ul class="small" style="margin:0;padding-left:18px" id="decisions"></ul></div>
+      <div class="card"><h3>Limits</h3><ul class="small" style="margin:0;padding-left:18px">
+        <li>Synthetic data: an invented zoo, 402 invented questions, one month. The numbers show the mechanism, not reality.</li>
+        <li>The judge is the same model family as the generator (Claude Haiku 5.5). It agrees with a plain key-fact match on 95% of rows; a 30-row hand-labelled golden set is still to come.</li>
+        <li>The threshold rule used a 50/50 split by question id, but both halves come from the same generator (about 200 questions each).</li>
+        <li>The v2 fix was designed after seeing the errors, so its numbers are not held-out.</li>
+        <li>The baseline (5 minutes per question, all by a person) is an assumption from the problem statement.</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <footer id="footer"></footer>
+</main>
+
+<script id="data" type="application/json">/*__DATA__*/</script>
+<script id="demos" type="application/json">/*__DEMOS__*/</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+const DEMOS = JSON.parse(document.getElementById('demos').textContent);
+const S = { fixed: { name: 'Fixed-size', color: 'var(--s1)' }, parent_child: { name: 'Parent-child', color: 'var(--s2)' } };
+const pct = (x, d = 0) => x == null ? '–' : (100 * x).toFixed(d) + '%';
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const el = (id) => document.getElementById(id);
+const status = (ok, yes = 'Pass', no = 'Fail') => `<span class="status ${ok ? 'pass' : 'fail'}">${ok ? '✓' : '✗'} ${ok ? yes : no}</span>`;
+
+el('meta').textContent = `Model ${D.model} · ${D.pipeline.clean} clean questions (${D.pipeline.quarantine} broken rows quarantined) · ` +
+  `total API cost of the whole project so far $${D.costs.total_usd.toFixed(2)} · data snapshot ${D.generated_at.slice(0, 10)}`;
+
+// ---------- pipeline diagram ----------
+(function diagram() {
+  const boxes = [
+    ['Staff form', 'JSON, ~5% broken', 10, 20], ['Parse & clean', 'bad rows → quarantine', 150, 20], ['BigQuery', 'clean_questions', 290, 20],
+    ['Retrieve', 'top-3, cutoff 0.40', 430, 20], ['Prompt', 'sources + date', 570, 20], ['Claude Haiku', 'JSON answer', 710, 20],
+    ['Validate', 'cited? sure? allowed?', 850, 20],
+    ['Answered', 'to the staff member', 850, 130], ['Human review', 'any red flag', 640, 130], ['KPIs & alerts', 'SQL views', 430, 130]];
+  let g = '';
+  for (const [t, s, x, y] of boxes) g += `<rect x="${x}" y="${y}" width="128" height="56" rx="10"/><text x="${x + 64}" y="${y + 24}" text-anchor="middle" font-weight="600">${t}</text><text class="lbl" x="${x + 64}" y="${y + 42}" text-anchor="middle">${s}</text>`;
+  for (let i = 0; i < 6; i++) { const x = 10 + 140 * i + 128; g += `<path d="M${x},48 L${x + 12},48" marker-end="url(#ah)"/>`; }
+  g += `<path d="M914,76 L914,130" marker-end="url(#ah)"/><text class="lbl" x="920" y="108">all checks pass</text>`;
+  g += `<path d="M880,76 C860,110 800,140 768,150" marker-end="url(#ah)"/><text class="lbl" x="560" y="104">red flag: no source · low confidence · invalid · incident</text>`;
+  g += `<path d="M640,158 L558,158" marker-end="url(#ah)"/><path d="M850,190 C760,205 620,205 558,176" marker-end="url(#ah)"/>`;
+  el('diagram-boxes').innerHTML = g;
+})();
+
+// ---------- demo ----------
+function srcList(v) {
+  if (!v.kept.length) return '<p class="small muted">Nothing passed the 0.40 cutoff.</p>';
+  let h = v.kept.map(s => `<div class="src"><div style="display:flex;justify-content:space-between;gap:8px"><code>${esc(s.id)}</code><span class="small muted">similarity ${s.score.toFixed(2)}</span></div>
+    <div class="bar" title="similarity ${s.score.toFixed(2)}; cutoff 0.40"><span style="width:${100 * s.score}%;background:var(--ink-2)"></span><i class="cut" style="left:40%"></i></div>
+    <div class="small"><strong>${esc(s.title)}</strong>${s.section ? ' / ' + esc(s.section) : ''}${s.superseded_by ? ` <span class="tag">superseded by ${esc(s.superseded_by)}</span>` : ''}</div>
+    <div class="small muted">${esc(s.snippet)}</div></div>`).join('');
+  if (v.dropped.length) h += `<p class="small muted" style="margin:6px 0 0">Dropped by the cutoff: ${v.dropped.map(d => `${esc(d.id)} (${d.score.toFixed(2)})`).join(', ')}</p>`;
+  return h;
+}
+function verdict(v) {
+  const ok = v.route === 'answered';
+  const right = v.outcome === 'answered_correct' || v.outcome === 'handed_off_correctly';
+  const label = { answered_correct: 'answered, and correct', answered_wrong: 'answered, but wrong', handed_off_correctly: 'handed to a person, correctly', handed_off_unnecessarily: 'handed to a person, though the handbook had the answer' }[v.outcome] || v.outcome;
+  return `<div class="answer"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <span class="status ${ok ? 'pass' : ''}" style="${ok ? '' : 'color:var(--ink)'}">${ok ? '✓ Answered automatically' : '⚑ Sent to a person'}</span>
+      <span class="small muted">${v.category ?? 'no model call'}${v.confidence != null ? ' · confidence ' + v.confidence : ''}</span></div>
+    <p style="margin:8px 0">${esc(v.answer)}</p>
+    <div class="small muted">Validation: ${v.reasons && v.reasons.length ? esc(v.reasons.join(', ')) : 'all checks passed'}${v.cited && v.cited.length ? ' · cites ' + v.cited.map(esc).join(', ') : ''}</div>
+    ${v.outcome ? `<div class="small" style="margin-top:6px">Evaluation: ${status(right, label, label)}</div>` : ''}</div>`;
+}
+function renderDemo(d, live = false) {
+  const head = `<div class="card" style="margin-bottom:14px"><div class="small muted">${live ? 'Live answer' : 'Recorded question ' + esc(d.id)} · asked ${esc(String(d.ts).slice(0, 16).replace('T', ' '))} (a ${new Date(d.ts).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })})</div>
+    <div class="demo-q">“${esc(d.question)}”</div>
+    ${d.truth_fact ? `<div class="small muted">Answer key: the reply must contain <strong>${esc(d.truth_fact)}</strong>.</div>` : (d.needs_person ? '<div class="small muted">Answer key: the zoo has no such animal, so this must go to a person.</div>' : '')}</div>`;
+  const cols = Object.entries(d.strategies).map(([s, v]) => `<div class="card"><h3 style="display:flex;align-items:center;gap:8px"><i style="width:10px;height:10px;border-radius:3px;background:${S[s].color};display:inline-block"></i>${S[s].name}</h3>
+    ${d.expected ? `<p class="small muted" style="margin-top:0"><strong>What we expected:</strong> ${esc(d.expected[s])}</p>` : ''}
+    <div class="small" style="font-weight:600;margin-bottom:2px">Retrieved</div>${srcList(v)}
+    ${verdict(v)}
+    ${v.judge_note ? `<p class="small muted">Judge: ${esc(v.judge_note)}</p>` : ''}
+    ${v.prompt_user ? `<details><summary>Show the exact prompt the model saw</summary><pre>${esc(DEMOS.system_prompt)}\n\n──────── user message ────────\n\n${esc(v.prompt_user)}</pre></details>` : ''}
+    ${v.raw_output ? `<details><summary>Show the raw model output</summary><pre>${esc(v.raw_output)}</pre></details>` : ''}
+    <p class="small muted" style="margin-bottom:0">${v.model ? `${esc(v.model)} · ${v.input_tokens} in / ${v.output_tokens} out tokens · $${(+v.cost_usd).toFixed(5)}` : 'no model call (cost $0)'}${v.run_id && !live ? ' · recorded run ' + esc(v.run_id) : ''}</p></div>`).join('');
+  el(live ? 'live-out' : 'demo').innerHTML = (live ? '' : head) + (live ? head : '') + `<div class="grid g2">${cols}</div>`;
+}
+const picker = el('picker');
+DEMOS.demos.forEach((d, i) => {
+  const b = document.createElement('button'); b.className = 'pick'; b.textContent = d.title; b.dataset.key = d.key;
+  b.onclick = () => { [...picker.children].forEach(x => x.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); renderDemo(d); history.replaceState(null, '', '#demo=' + d.key); };
+  picker.appendChild(b);
+});
+const want = (location.hash.match(/demo=(\w+)/) || [])[1];
+([...picker.children].find(b => b.dataset.key === want) || picker.children[0]).click();
+
+// live mode: only rendered when the local server says a key is set
+fetch('/api/status').then(r => r.ok ? r.json() : null).then(s => {
+  if (!s || !s.live) return;
+  const box = el('live'); box.hidden = false;
+  box.innerHTML = `<div class="card"><h3>Ask your own question (live, local only)</h3>
+    <p class="small muted" style="margin-top:0">Runs the real pipeline with your key, both strategies. Each question costs about $0.0006. Session cap $${s.budget_usd.toFixed(2)}.</p>
+    <textarea id="q" rows="2" placeholder="e.g. Can I give the lemurs a banana today?"></textarea>
+    <div style="margin-top:8px;display:flex;gap:8px;align-items:center"><button class="pick" id="ask">Ask</button><span class="small muted" id="live-msg"></span></div></div>
+    <div id="live-out" style="margin-top:14px"></div>`;
+  el('ask').onclick = async () => {
+    const q = el('q').value.trim(); if (!q) return;
+    el('live-msg').textContent = 'Thinking…';
+    const r = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: q }) });
+    const j = await r.json();
+    if (!r.ok) { el('live-msg').textContent = j.error || 'error'; return; }
+    el('live-msg').textContent = `spent this session $${j.session_spent_usd.toFixed(4)}`;
+    renderDemo(j.demo, true);
+  };
+}).catch(() => {});
+
+// ---------- KPI tiles ----------
+(function tiles() {
+  const order = ['automatic_handling', 'accuracy', 'wrong_answers', 'cost_per_question_usd'];
+  const names = { automatic_handling: 'Automatic handling', accuracy: 'Accuracy', wrong_answers: 'Wrong answers', cost_per_question_usd: 'Cost per question' };
+  const fmt = (m, x) => m === 'cost_per_question_usd' ? '$' + x.toFixed(4) : pct(x, 1);
+  el('tiles').innerHTML = order.map(m => {
+    const rows = D.kpis.filter(k => k.metric === m);
+    const t = rows[0];
+    const tgt = m === 'cost_per_question_usd' ? '≤ $' + t.target.toFixed(2) : (m === 'wrong_answers' ? '≤ ' : '≥ ') + pct(t.target);
+    return `<div class="card tile"><div class="small muted">${names[m]} · target ${tgt}</div>
+      ${['fixed', 'parent_child'].map(s => { const k = rows.find(r => r.strategy === s); return `<div class="row"><span class="small"><i style="width:9px;height:9px;border-radius:3px;background:${S[s].color};display:inline-block;margin-right:6px"></i>${S[s].name}</span><span class="big" style="font-size:1.35rem">${fmt(m, k.actual)}</span></div><div style="text-align:right">${status(k.pass)}</div>`; }).join('')}
+      <div class="small muted" style="margin-top:8px">${esc(t.definition)}</div></div>`;
+  }).join('');
+  const a = D.acceptance;
+  el('acceptance').innerHTML = `Acceptance checks: A1 “answers contain the zoo-specific fact” ${status(a.A1.pass)} (${a.A1.missing_fact} of ${a.A1.answered_with_fact_expected} automatic answers miss it) · A2 “a rerun creates no duplicate rows” ${status(a.A2.pass)}.`;
+})();
+
+// ---------- trend line chart (one axis, 2 series, crosshair tooltip) ----------
+(function trend() {
+  const W = 1040, H = 280, m = { l: 44, r: 150, t: 12, b: 30 };
+  const days = [...new Set(D.daily.map(d => d.day))].sort();
+  const x = i => m.l + (W - m.l - m.r) * i / (days.length - 1), y = v => m.t + (H - m.t - m.b) * (1 - v);
+  const ser = s => days.map(day => D.daily.find(d => d.day === day && d.strategy === s));
+  let g = '';
+  for (const v of [0, .25, .5, .75, 1]) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text class="svg-text" x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${v * 100}%</text>`;
+  g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(.6)}" y2="${y(.6)}" stroke="var(--ink-2)" stroke-dasharray="5 4"/><text class="svg-text" x="${W - m.r + 6}" y="${y(.6) + 4}">target 60%</text>`;
+  days.forEach((d, i) => { if (i % 5 === 0) g += `<text class="svg-text" x="${x(i)}" y="${H - 8}" text-anchor="middle">${d.slice(5).replace('-', '/')}</text>`; });
+  for (const s of ['fixed', 'parent_child']) {
+    const pts = ser(s).map((d, i) => d && d.automatic_handling != null ? `${x(i)},${y(d.automatic_handling)}` : null).filter(Boolean);
+    g += `<polyline points="${pts.join(' ')}" fill="none" stroke="${S[s].color}" stroke-width="2" stroke-linejoin="round"/>`;
+    const last = ser(s).at(-1);
+    const avg = D.kpis_python[s].auto_handling;
+    g += `<text class="svg-ink" x="${W - m.r + 6}" y="${y(avg) + (s === 'fixed' ? 14 : -6)}">${S[s].name} · month ${pct(avg)}</text>`;
+  }
+  g += `<line id="xh" y1="${m.t}" y2="${H - m.b}" stroke="var(--axis)" visibility="hidden"/><g id="dots"></g><rect id="trend-hit" x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent"/>`;
+  el('trend').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily automatic handling per strategy">${g}</svg><div class="tip" id="tt"></div>`;
+  const svg = el('trend').querySelector('svg'), tip = el('tt');
+  svg.querySelector('#trend-hit').addEventListener('mousemove', e => {
+    const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width;
+    const i = Math.max(0, Math.min(days.length - 1, Math.round((px - m.l) / ((W - m.l - m.r) / (days.length - 1)))));
+    const xh = svg.querySelector('#xh'); xh.setAttribute('x1', x(i)); xh.setAttribute('x2', x(i)); xh.setAttribute('visibility', 'visible');
+    let dots = '', rows = '';
+    for (const s of ['fixed', 'parent_child']) { const d = ser(s)[i]; if (!d) continue;
+      if (d.automatic_handling != null) dots += `<circle cx="${x(i)}" cy="${y(d.automatic_handling)}" r="4.5" fill="${S[s].color}" stroke="var(--surface)" stroke-width="2"/>`;
+      rows += `<div><i style="width:8px;height:8px;border-radius:2px;background:${S[s].color};display:inline-block;margin-right:6px"></i>${S[s].name}: <strong>${pct(d.automatic_handling)}</strong> · ${d.answered}/${d.questions} answered · ${d.answered_wrong} wrong</div>`; }
+    svg.querySelector('#dots').innerHTML = dots;
+    tip.innerHTML = `<div class="muted">${days[i]}</div>${rows}`; tip.style.display = 'block';
+    const left = (x(i) / W) * r.width; tip.style.left = Math.min(left + 12, r.width - 260) + 'px'; tip.style.top = '8px';
+  });
+  svg.querySelector('#trend-hit').addEventListener('mouseleave', () => { tip.style.display = 'none'; svg.querySelector('#xh').setAttribute('visibility', 'hidden'); svg.querySelector('#dots').innerHTML = ''; });
+  el('trend-table').innerHTML = `<table><tr><th>day</th><th class="num">fixed auto</th><th class="num">parent-child auto</th><th class="num">questions</th></tr>${days.map((d, i) => `<tr><td>${d}</td><td class="num">${pct(ser('fixed')[i]?.automatic_handling)}</td><td class="num">${pct(ser('parent_child')[i]?.automatic_handling)}</td><td class="num">${ser('fixed')[i]?.questions ?? ''}</td></tr>`).join('')}</table>`;
+})();
+
+// ---------- chunking grouped bars ----------
+function bars(id, key) {
+  const types = ['A', 'B', 'C', 'updated', 'mixed'], W = 480, rowH = 46, m = { l: 70, r: 50, t: 6 };
+  const H = m.t + rowH * types.length + 18, x = v => m.l + (W - m.l - m.r) * v;
+  let g = '';
+  for (const v of [0, .5, 1]) g += `<line x1="${x(v)}" x2="${x(v)}" y1="${m.t}" y2="${H - 18}" stroke="var(--grid)"/><text class="svg-text" x="${x(v)}" y="${H - 4}" text-anchor="middle">${v * 100}%</text>`;
+  types.forEach((t, i) => {
+    g += `<text class="svg-ink" x="${m.l - 10}" y="${m.t + rowH * i + 24}" text-anchor="end">${t}</text>`;
+    ['fixed', 'parent_child'].forEach((s, j) => {
+      const c = D.chunking[s][t], v = c[key] / c.n, yy = m.t + rowH * i + 6 + j * 16;
+      g += `<rect x="${x(0)}" y="${yy}" width="${Math.max(2, x(v) - x(0))}" height="14" rx="4" fill="${S[s].color}"><title>${S[s].name}, type ${t}: ${c[key]}/${c.n}</title></rect>
+        <text class="svg-ink" x="${x(v) + 6}" y="${yy + 11}">${pct(v)}</text>`;
+    });
+  });
+  el(id).innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img">${g}</svg>`;
+}
+bars('chart-hit', 'hit'); bars('chart-correct', 'correct');
+el('chunk-table').innerHTML = `<table><tr><th>type</th>${['fixed', 'parent_child'].map(s => `<th class="num">${S[s].name} retrieved</th><th class="num">${S[s].name} correct</th><th class="num">found, not correct</th>`).join('')}</tr>
+  ${['A', 'B', 'C', 'updated', 'mixed'].map(t => `<tr><td>${t}</td>${['fixed', 'parent_child'].map(s => { const c = D.chunking[s][t]; return `<td class="num">${c.hit}/${c.n}</td><td class="num">${c.correct}/${c.n}</td><td class="num">${c.found_not_correct}</td>`; }).join('')}</tr>`).join('')}</table>`;
+document.querySelectorAll('[data-table]').forEach(b => b.onclick = () => { const t = el(b.dataset.table + '-table'); t.hidden = !t.hidden; b.textContent = t.hidden ? 'Show as table' : 'Hide table'; });
+
+// ---------- grounding ----------
+(function grounding() {
+  const g = D.grounding_abc, n = g.rules;
+  const cell = (big, t, s) => `<div class="card tile"><div class="small muted">${t}</div><div class="big">${big}</div><div class="small muted" style="margin-top:6px">${s}</div></div>`;
+  el('grounding').innerHTML = cell(`${g.a_fact}/${n}`, 'With the handbook (RAG)', 'answers contain the zoo-specific rule, e.g. Kiki the parrot screams at the word “lunch”.') +
+    cell(`${g.b_fact}/${n}`, 'No retrieval', 'the model alone mostly says it does not know (the one hit is a loose word match).') +
+    cell(`${g.c_fact}/${n}`, 'Relevant document removed', `answers contain the rule; ${g.c_handed_off}/${n} were handed to a person, as they should be.`);
+})();
+
+// ---------- rules ----------
+(function rules() {
+  const top = D.rules.filter(r => +r.cells[1] + +r.cells[4] > 0);
+  const names = { R06: 'Bear area closing time (winter: gates close 17:00)', R25: 'School group late visit to the bears', R10: 'Staff guest passes not valid on weekends', R07: 'Reptile house in school holidays', R01: 'Lemurs: fruit only from a senior keeper, Tuesdays', R03: 'Hippos fed only on Tuesday evenings' };
+  el('rules').innerHTML = `<table><tr><th>rule</th><th>type</th><th class="num">fixed: answered</th><th class="num">fixed: wrong</th><th class="num">parent-child: answered</th><th class="num">parent-child: wrong</th></tr>
+    ${top.map(r => `<tr><td><code>${r.rule}</code> ${esc(names[r.rule] || '')}</td><td>${r.case}</td><td class="num">${r.cells[0]}</td><td class="num">${r.cells[1]}</td><td class="num">${r.cells[3]}</td><td class="num">${r.cells[4]}</td></tr>`).join('')}</table>
+    <p class="small muted" style="margin-bottom:0">The two bear rules cause ${top.filter(r => ['R06', 'R25'].includes(r.rule)).reduce((a, r) => a + +r.cells[1] + +r.cells[4], 0)} of the ${top.reduce((a, r) => a + +r.cells[1] + +r.cells[4], 0)} wrong answers across both strategies.
+    The gate time (17:00 in winter) sits in a different section of the opening-hours document from the bear closing time, and whole-section parents cannot connect the two.</p>`;
+})();
+
+// ---------- sweep ----------
+(function sweep() {
+  el('sweep-sub').innerHTML = `The operating point is <strong>0.70</strong>. Across the full sweep, <strong>no threshold meets both the 60% automation and the 95% accuracy target</strong> for either strategy:
+    the wrong answers are confident (0.80–0.90), so a higher threshold mostly removes correct ones. The pre-set rule (pick on one half of the questions, report on the other) produced 0.90; it is shown here, not adopted.`;
+  el('sweep').innerHTML = ['fixed', 'parent_child'].map(s => `<div class="card"><h3>${S[s].name}</h3><table><tr><th class="num">threshold</th><th class="num">auto</th><th class="num">accuracy</th><th class="num">answered</th><th>targets</th></tr>
+    ${D.sweep[s].map(r => `<tr style="${r.threshold === 0.7 ? 'font-weight:650' : ''}"><td class="num">${r.threshold.toFixed(2)}${r.threshold === 0.7 ? ' ◂' : ''}${r.threshold === D.rule_selected[s].threshold ? ' (rule)' : ''}</td><td class="num">${pct(r.auto_handling, 1)}</td><td class="num">${pct(r.accuracy, 1)}</td><td class="num">${r.answered}</td>
+      <td style="white-space:nowrap">auto ${r.meets.auto ? '✓' : '✗'} · acc ${r.meets.accuracy ? '✓' : '✗'}</td></tr>`).join('')}</table></div>`).join('') +
+    `<div class="card small" style="grid-column:1/-1"><strong>Post-hoc diagnostic, not a result:</strong> leaving out the two bear rules, parent-child at 0.70 would reach ${pct(D.post_hoc_without_bear.parent_child.auto_handling, 1)} automatic handling and ${pct(D.post_hoc_without_bear.parent_child.accuracy, 1)} accuracy. This was computed after seeing which rules fail; it shows where the gap is, not how good the system is.</div>`;
+})();
+
+// ---------- v2 ----------
+(function v2() {
+  const c = D.v1_vs_v2; if (!c || !c.groups) { el('v2').textContent = 'Not run.'; return; }
+  const b = c.groups['bear rows (R06, R25)'], r = c.groups['regression sample'];
+  el('v2').innerHTML = `<p class="small" style="margin-top:0">After seeing the bear errors, one bounded attempt: also return the sections just before and after each retrieved section (parent-child only).
+    Top-5 instead of top-3 was rejected first: it put the gate hours in front of the model for only 5 of 40 bear questions; neighbouring sections did it for 40 of 40.</p>
+    <table><tr><th>rows (parent-child)</th><th class="num">v1 answered wrong</th><th class="num">v2 answered wrong</th><th class="num">v1 answered correct</th><th class="num">v2 answered correct</th></tr>
+    <tr><td>40 bear questions</td><td class="num">${b.v1.answered_wrong}</td><td class="num">${b.v2.answered_wrong}</td><td class="num">${b.v1.answered_correct}</td><td class="num">${b.v2.answered_correct}</td></tr>
+    <tr><td>40-row regression sample (all types)</td><td class="num">${r.v1.answered_wrong}</td><td class="num">${r.v2.answered_wrong}</td><td class="num">${r.v1.answered_correct}</td><td class="num">${r.v2.answered_correct}</td></tr></table>
+    <p class="small muted" style="margin-bottom:0">Retrieval gap closed, reasoning gap still open: the model now sees the 17:00 gate time but often still leads with 20:00. Not fixed, so v1 stays the reported result.
+    v2 cost $${(c.tokens.v2.cost_usd).toFixed(4)} for ${c.tokens.v2.calls} calls (${Math.round(100 * (c.tokens.v2.input_tokens / c.tokens.v1.input_tokens - 1))}% more input tokens than v1 on the same rows). Designed after seeing the results: not a held-out number.</p>`;
+})();
+
+el('decisions').innerHTML = [
+  'Small model (Claude Haiku 5.5, low effort) with a JSON schema for the reply: 0 invalid JSON in 757 calls.',
+  'Similarity cutoff 0.40 and top-3. The cutoff alone cannot stop “koala” questions; the prompt rule does (0 of 80 answered).',
+  'Hand off on any red flag: no source, low confidence, invalid reply, a citation that was not retrieved, or an incident.',
+  'Operating threshold 0.70. No threshold met both targets; the honest fix is retrieval and reasoning, not the threshold.',
+  'Newer documents win: each source carries its effective date, and an older document is marked “superseded”.',
+  'Every paid call is cached and capped; the whole project so far cost $' + D.costs.total_usd.toFixed(2) + '.'
+].map(x => `<li>${x}</li>`).join('');
+el('footer').innerHTML = `Built with Python, BigQuery (sandbox), sentence-transformers, ChromaDB and the Claude API. Numbers from <code>site/data.json</code> (generated ${esc(D.generated_at)}).`;
+</script>
+</body>
+</html>
