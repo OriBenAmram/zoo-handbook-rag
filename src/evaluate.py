@@ -158,6 +158,52 @@ def print_categories(rows: list[dict]) -> None:
         print(f"{s:<13}" + "  ".join(f"{c} {ok}/{n}" for c, (ok, n) in sorted(by.items())))
 
 
+def grounding_report(rows: list[dict]) -> dict:
+    """Citation and grounding checks on the actual routes (threshold 0.70)."""
+    rep = {}
+    for s in sorted({r["strategy"] for r in rows}):
+        sr = [r for r in rows if r["strategy"] == s]
+        ans = [r for r in sr if r["route"] == "answered"]
+        upd = [r for r in ans if r["truth"]["case_type"] == "updated"]
+        absent = [r for r in sr if r["truth"]["case_type"] == "absent"]
+        rep[s] = {
+            "answered": len(ans),
+            "cited_not_retrieved": sum("cited_not_retrieved" in r["reasons"] for r in sr),
+            "unsupported": [r for r in ans if r["judge"] and not r["judge"]["supported_by_cited"]],
+            "updated_answered": len(upd),
+            "updated_cites_old_doc": sum(r["det"]["cites_superseded_doc"] for r in upd),
+            "updated_old_as_current": sum(bool(r["judge"]) and r["judge"]["presents_superseded_as_current"] for r in upd),
+            "updated_correct": sum(r["outcome"] == "answered_correct" for r in upd),
+            "absent_total": len(absent),
+            "absent_answered": sum(r["route"] == "answered" for r in absent),
+            "absent_not_found_text": sum((r["answer"] or "").lower().startswith("not found") for r in absent),
+        }
+    return rep
+
+
+def print_grounding(rows: list[dict]) -> None:
+    rep = grounding_report(rows)
+    print("\n=== citations and grounding (actual routes)")
+    for s, g in rep.items():
+        print(f"{s:<13} answered {g['answered']}  cited-not-retrieved {g['cited_not_retrieved']}  "
+              f"claims not in cited chunks {len(g['unsupported'])}/{g['answered']}")
+        print(f"{'':<13} updated: answered {g['updated_answered']}, correct {g['updated_correct']}, cite the old doc too "
+              f"{g['updated_cites_old_doc']}, give the old value as current {g['updated_old_as_current']}")
+        print(f"{'':<13} absent animals: {g['absent_answered']}/{g['absent_total']} answered, "
+              f"{g['absent_not_found_text']} say 'not found'")
+    giraffe = [r for r in rows if r["id"] == "Q-0002"]
+    for r in giraffe:
+        print(f"giraffe {r['id']} {r['strategy']}: cites {r['cited_chunk_ids']} -> {r['outcome']}; "
+              f"old value as current: {r['judge'] and r['judge']['presents_superseded_as_current']}")
+
+
+def spot_check(rows: list[dict], n: int = 20, seed: int = 7) -> list[dict]:
+    """A fixed random sample of answered rows for a human citation spot-check."""
+    import random
+    ans = [r for r in rows if r["route"] == "answered" and r["judge"]]
+    return random.Random(seed).sample(ans, min(n, len(ans)))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     g = ap.add_mutually_exclusive_group(required=True)
@@ -185,6 +231,7 @@ def main() -> None:
     print(f"{len(rows)} rows. Correctness source: judge for {len(verdicts)} rows, key-fact match for the rest")
     print_buckets(rows)
     print_categories(rows)
+    print_grounding(rows)
     for s in ("fixed", "parent_child"):
         k = kpis([r for r in rows if r["strategy"] == s])
         print(f"{s:<13} auto {k['auto_handling']:.1%}  accuracy {k['accuracy']:.1%}  "
