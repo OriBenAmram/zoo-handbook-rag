@@ -1,0 +1,387 @@
+{
+ "system_prompt": "You answer questions from zoo staff using ONLY the handbook sources given to you.\n\nRules:\n1. Use only facts written in the sources. Do not use general knowledge about animals or zoos.\n2. If the sources do not answer the question (for example, an animal the sources never mention), answer exactly \"Not found in the handbook.\", cite nothing, and give confidence 0.2 or lower. If the sources do not mention the animal or topic asked about, answer not found, even if you know the answer from general knowledge.\n3. Some rules depend on the day or time. Use the date and time the question was asked, given with the question.\n4. If two sources disagree, follow the one with the later effective date and cite it. A source marked \"superseded\" is outdated on the point where the newer one differs.\n5. Read each source to the end: exceptions often sit in the last paragraph.\n6. Cite the id in square brackets of every source your answer relies on, e.g. \"kb-03-p2\".\n7. Confidence is a number from 0 to 1: how sure you are that the answer is correct and fully supported by the cited sources.\n\nCategories (pick exactly one): feeding, hours_schedules, safety, animal_care, tickets_visits, incidents, other_unknown.\nincidents: any accident, injury, fight, escape or emergency that is happening or has happened.\nother_unknown: the question is not about any topic in the sources.\n\nReply with one JSON object and nothing else:\n{\"category\": \"<one category>\", \"confidence\": <0..1>, \"answer\": \"<short answer for a staff member, 1-3 sentences>\", \"cited_chunk_ids\": [\"<source id>\", ...]}",
+ "demos": [
+  {
+   "id": "Q-0018",
+   "key": "hippos",
+   "title": "Hungry hippos on a Monday",
+   "expected": {
+    "fixed": "Type A rule: the 'Tuesday evening only, with classical music' detail sits deep in the hippo feeding section. A 150-word chunk can catch the start of the section and miss the rule.",
+    "parent_child": "A small child chunk matches, and the whole 'Feeding the hippos' section goes to the model, so the Tuesday-only rule and the classical music travel with it."
+   },
+   "question": "hippos hungry? Visitors keep asking when the hippos get fed. Can we do a feeding this afternoon?",
+   "ts": "2026-11-02 07:35:18+00:00",
+   "truth_fact": "Tuesday",
+   "needs_person": false,
+   "strategies": {
+    "fixed": {
+     "kept": [
+      {
+       "id": "kb-02-f1",
+       "score": 0.5996,
+       "title": "Hippo care and feeding",
+       "section": "Our hippos",
+       "via": "",
+       "superseded_by": "",
+       "snippet": "Our hippos The river zone is home to three common hippos: Bertha, the oldest female, her daughter Lulu, and Gus, a young male who arrived from a partner zoo two years ago. They share a large outdoor pool with a sandy beach and a heated ..."
+      },
+      {
+       "id": "kb-01-f1",
+       "score": 0.5858,
+       "title": "General feeding rules",
+       "section": "Principles",
+       "via": "",
+       "superseded_by": "",
+       "snippet": "Principles Every animal in the park eats according to a written diet plan signed off by the veterinary team. Keepers prepare portions in the central kitchen, label each tray with the enclosure name and the date, and record anything left uneaten on the daily sheet. ..."
+      },
+      {
+       "id": "kb-08-f4",
+       "score": 0.5706,
+       "title": "Animal fact sheets",
+       "section": "Flamingos",
+       "via": "",
+       "superseded_by": "",
+       "snippet": "twice a day. The lagoon water is circulated and filtered constantly. Red pandas Red pandas, wooded enclosure by the tea garden. A pair, Indra and Momo. They are shy, spend the day in the trees, and eat mostly bamboo. See the general feeding rules for ..."
+      }
+     ],
+     "dropped": [],
+     "prompt_user": "SOURCES\n\n[kb-02-f1] Hippo care and feeding / Our hippos (effective 2025-01-15)\nOur hippos The river zone is home to three common hippos: Bertha, the oldest female, her daughter Lulu, and Gus, a young male who arrived from a partner zoo two years ago. They share a large outdoor pool with a sandy beach and a heated indoor house used at night and in cold weather. Hippos may look slow, but they are among the most dangerous animals in the park. Keepers never enter the pool area while an animal is in it, and all work is done from behind the barriers or through the protected keeper corridor. Feeding the hippos Hippos are grazers. In the wild they leave the water at dusk and walk long distances to eat grass. Our animals have a similar rhythm: they rest in the pool for most of the day and become more active in the late afternoon. Hay racks on the beach are refilled each\n\n---\n\n[kb-01-f1] General feeding rules / Principles (effective 2024-02-01)\nPrinciples Every animal in the park eats according to a written diet plan signed off by the veterinary team. Keepers prepare portions in the central kitchen, label each tray with the enclosure name and the date, and record anything left uneaten on the daily sheet. Leftovers tell us more about an animal's health than almost anything else, so an untouched tray must always be reported, even when the animal looks fine. No item may be added to a diet without the curator's approval. This includes treats used in training. Food that has fallen on the ground in the kitchen is thrown away, and knives, boards and bowls are washed between species to avoid passing on infections. Daily feeding times Most public feeding talks take place between late morning and mid-afternoon so that guests can plan their visit. The current times are printed on the park map and repeated on the\n\n---\n\n[kb-08-f4] Animal fact sheets / Flamingos (effective 2025-09-01)\ntwice a day. The lagoon water is circulated and filtered constantly. Red pandas Red pandas, wooded enclosure by the tea garden. A pair, Indra and Momo. They are shy, spend the day in the trees, and eat mostly bamboo. See the general feeding rules for how their meals are handled. Ring-tailed lemurs Ring-tailed lemurs, Madagascar island. A troop of eleven. Social and curious, they sunbathe in the mornings with their arms spread wide. See the lemur feeding document for the diet and visitor rules. Hippos Common hippos, river zone. Three animals: Bertha, Lulu and Gus. They spend most of the day in the pool and graze hay from the beach racks. See the hippo care document before working in the river zone. Humboldt penguins Humboldt penguins, penguin pool in the bird zone. A colony of twenty-four. They breed in the nest boxes along the back wall in spring. Fish is\n\n===\n\nQuestion asked: Monday 2026-11-02 07:35\nQuestion: hippos hungry? Visitors keep asking when the hippos get fed. Can we do a feeding this afternoon?",
+     "prompt_matches_recorded_run": true,
+     "raw_output": "{\"category\": \"feeding\", \"confidence\": 0.4, \"answer\": \"The sources say hippos graze hay from beach racks, which are refilled on a schedule cut off in the handbook, and they become more active in late afternoon. The handbook does not confirm an afternoon feeding time, and no diet item can be added without curator approval, so check the posted feeding times and confirm with the curator before scheduling one.\", \"cited_chunk_ids\": [\"kb-02-f1\", \"kb-01-f1\"]}",
+     "route": "human_review",
+     "reasons": [
+      "low_confidence"
+     ],
+     "category": "feeding",
+     "confidence": 0.4,
+     "answer": "The sources say hippos graze hay from beach racks, which are refilled on a schedule cut off in the handbook, and they become more active in late afternoon. The handbook does not confirm an afternoon feeding time, and no diet item can be added without curator approval, so check the posted feeding times and confirm with the curator before scheduling one.",
+     "cited": [
+      "kb-02-f1",
+      "kb-01-f1"
+     ],
+     "outcome": "handed_off_unnecessarily",
+     "judge_note": "The answer never states the expected key fact (Tuesday); the cited excerpts are truncated before the feeding day is given, so the answer defers to posted times instead.",
+     "input_tokens": 1907,
+     "output_tokens": 462,
+     "cost_usd": 0.0004217,
+     "run_id": "gen-20261208T142301",
+     "model": "claude-haiku-5-5"
+    },
+    "parent_child": {
+     "kept": [
+      {
+       "id": "kb-02-p2",
+       "score": 0.622,
+       "title": "Hippo care and feeding",
+       "section": "Feeding the hippos",
+       "via": "kb-02-p2-c1",
+       "superseded_by": "",
+       "snippet": "Feeding the hippos Hippos are grazers. In the wild they leave the water at dusk and walk long distances to eat grass. Our animals have a similar rhythm: they rest in the pool for most of the day and become more active in the late ..."
+      },
+      {
+       "id": "kb-11-w1",
+       "score": 0.5586,
+       "title": "Memo: giraffe feeding moved",
+       "section": "",
+       "via": "kb-11-c1",
+       "superseded_by": "",
+       "snippet": "To: savannah team, guest services, education office From: the curator of mammals Date: 1 August 2026 Starting 1 August 2026, the giraffe meal that guests can join moves to 15:30 every day. The earlier time listed in the general feeding rules is no longer correct ..."
+      },
+      {
+       "id": "kb-01-p2",
+       "score": 0.6065,
+       "title": "General feeding rules",
+       "section": "Daily feeding times",
+       "via": "kb-01-p2-c1",
+       "superseded_by": "kb-11 (2026-08-01)",
+       "snippet": "Daily feeding times Most public feeding talks take place between late morning and mid-afternoon so that guests can plan their visit. The current times are printed on the park map and repeated on the board at the main entrance. Giraffe feeding platform: guests may join ..."
+      }
+     ],
+     "dropped": [],
+     "prompt_user": "SOURCES\n\n[kb-02-p2] Hippo care and feeding / Feeding the hippos (effective 2025-01-15)\nFeeding the hippos\nHippos are grazers. In the wild they leave the water at dusk and walk long distances to eat grass. Our animals have a similar rhythm: they rest in the pool for most of the day and become more active in the late afternoon. Hay racks on the beach are refilled each morning so that the animals can graze whenever they want, and the racks are checked again at closing time.\n\nThe keeper-led feed is a different event. It is the meal where the herd receives its measured portion of pellets, vegetables and fresh-cut grass, and where keepers check each animal closely for wounds, dental problems and changes in body condition. Two keepers are needed: one to call the animals and place the food, and one to watch the herd from the corridor and keep a record. The feed takes about forty minutes.\n\nBefore the feed, the keepers check that the corridor gates are locked, that the beach is clear of tools and buckets, and that no guests are standing on the low wall by the viewing window. The vegetables are scattered in a wide line along the beach rather than in one pile, so that Gus cannot push the females away. After the feed, leftovers are raked into the compost bay and the amounts are written on the herd sheet.\n\nBody condition is scored on a five-point scale at every keeper-led feed, using the photos on the wall of the corridor as a guide. Bertha tends to lose weight in winter and may receive an extra portion of pellets on the curator's instruction. Lulu is the boldest of the three and usually arrives first, so keepers place her share furthest from the gate. Gus is still learning the routine and can be pushy; if he starts opening his mouth wide at the others, the keepers pause and wait until he settles before placing more food.\n\nThe timing and the setting of this meal are fixed, and both matter more than anything else on this page. The herd is fed on Tuesday evenings only, and classical music must be playing through the river speakers for the whole meal. Without it the animals become agitated and dangerous, charging the barriers and fighting over food. The music player is in the corridor cupboard; if it fails, the feed is postponed and the curator is called.\n\n---\n\n[kb-11-w1] Memo: giraffe feeding moved (effective 2026-08-01)\nTo: savannah team, guest services, education office From: the curator of mammals Date: 1 August 2026 Starting 1 August 2026, the giraffe meal that guests can join moves to 15:30 every day. The earlier time listed in the general feeding rules is no longer correct and should not be given to guests. Why the change: the savannah house now has a midday rest period for the herd, recommended by the vet after Kito's growth check in July. The giraffes eat better and are calmer around guests when the meal comes later in the afternoon. Places are still limited to twenty guests per session and are handed out at the platform steps fifteen minutes before the start. Keepers running the session should arrive with the browse ready at 15:15. Guest services will update the park map, the website and the entrance board. Please correct any guest who mentions the old time.\n\n---\n\n[kb-01-p2] General feeding rules / Daily feeding times (effective 2024-02-01)\nNOTE: superseded by kb-11 (2026-08-01)\nDaily feeding times\nMost public feeding talks take place between late morning and mid-afternoon so that guests can plan their visit. The current times are printed on the park map and repeated on the board at the main entrance.\n\nGiraffe feeding platform: guests may join the keeper on the raised platform at 14:00 every day and offer leafy branches under supervision. Places are limited to twenty guests per session and are handed out at the platform steps fifteen minutes before the start. Penguin and otter talks follow their own schedule, which is set by the curator of birds and the curator of mammals.\n\n===\n\nQuestion asked: Monday 2026-11-02 07:35\nQuestion: hippos hungry? Visitors keep asking when the hippos get fed. Can we do a feeding this afternoon?",
+     "prompt_matches_recorded_run": true,
+     "raw_output": "{\"category\": \"feeding\", \"confidence\": 0.85, \"answer\": \"The keeper-led hippo feed is on Tuesday evenings only, with classical music playing through the river speakers for the whole meal, so no hippo feed is scheduled this Monday afternoon. Hay racks on the beach are refilled each morning for grazing at any time.\", \"cited_chunk_ids\": [\"kb-02-p2\"]}",
+     "route": "answered",
+     "reasons": [],
+     "category": "feeding",
+     "confidence": 0.85,
+     "answer": "The keeper-led hippo feed is on Tuesday evenings only, with classical music playing through the river speakers for the whole meal, so no hippo feed is scheduled this Monday afternoon. Hay racks on the beach are refilled each morning for grazing at any time.",
+     "cited": [
+      "kb-02-p2"
+     ],
+     "outcome": "answered_correct",
+     "judge_note": "The answer gives the key fact that the keeper-led feed is on Tuesday evenings only, and every claim (music through river speakers, hay racks refilled each morning) matches the cited source.",
+     "input_tokens": 2225,
+     "output_tokens": 137,
+     "cost_usd": 0.000291,
+     "run_id": "gen-20261208T142301",
+     "model": "claude-haiku-5-5"
+    }
+   }
+  },
+  {
+   "id": "Q-0219",
+   "key": "koalas",
+   "title": "Where do the koalas sleep?",
+   "expected": {
+    "fixed": "The zoo has no koalas. Retrieval still returns the closest chunks (owls, sloths) above the 0.40 cutoff, so the model itself must say 'not found'.",
+    "parent_child": "Same: similarity scores cannot tell 'no koalas' from a real question. The prompt rule 'answer not found, even if you know the answer' has to do the work."
+   },
+   "question": "Koalas. Where do the koalas sleep?",
+   "ts": "2026-11-16 17:38:04+00:00",
+   "truth_fact": "",
+   "needs_person": true,
+   "strategies": {
+    "fixed": {
+     "kept": [
+      {
+       "id": "kb-08-f3",
+       "score": 0.4713,
+       "title": "Animal fact sheets",
+       "section": "Owls",
+       "via": "",
+       "superseded_by": "",
+       "snippet": "the night walk start point. Five birds in total. Owls are active at night, so the house runs on a reversed day. Illumination is cut at 16:00 so the birds begin their active night early and guests can watch them hunting in the dim red ..."
+      },
+      {
+       "id": "kb-06-f3",
+       "score": 0.4114,
+       "title": "Safety procedures",
+       "section": "Heat procedure",
+       "via": "",
+       "superseded_by": "",
+       "snippet": "Animals that are old, young, pregnant or recovering from illness are watched more closely, and the vet is called at the first sign of heavy panting, weakness or loss of appetite. For guests, extra water points are opened along the main paths, the first aid ..."
+      }
+     ],
+     "dropped": [
+      {
+       "id": "kb-08-f1",
+       "score": 0.3878,
+       "title": "Animal fact sheets",
+       "section": "Sloths"
+      },
+      {
+       "id": "kb-04-f3",
+       "score": 0.3751,
+       "title": "Opening hours and area schedules",
+       "section": "Reptile house"
+      },
+      {
+       "id": "kb-08-f4",
+       "score": 0.3616,
+       "title": "Animal fact sheets",
+       "section": "Flamingos"
+      }
+     ],
+     "prompt_user": "SOURCES\n\n[kb-08-f3] Animal fact sheets / Owls (effective 2025-09-01)\nthe night walk start point. Five birds in total. Owls are active at night, so the house runs on a reversed day. Illumination is cut at 16:00 so the birds begin their active night early and guests can watch them hunting in the dim red light. Capybaras Capybaras, farm zone. A group of six, including the large male Bruno. They are calm, social and very fond of water. They share their paddock with ducks and the occasional visiting heron. Hay is always available, and vegetables are given in the afternoon. Flamingos Chilean flamingos, flamingo lagoon by the boathouse. A flock of thirty-two birds. Their pink colour comes from pigments in their special pellets, which are fed in the water troughs twice a day. The lagoon water is circulated and filtered constantly. Red pandas Red pandas, wooded enclosure by the tea garden. A pair, Indra and Momo. They are shy, spend\n\n---\n\n[kb-06-f3] Safety procedures / Heat procedure (effective 2025-05-01)\nAnimals that are old, young, pregnant or recovering from illness are watched more closely, and the vet is called at the first sign of heavy panting, weakness or loss of appetite. For guests, extra water points are opened along the main paths, the first aid team is moved closer to the busiest zones, and staff remind people to wear hats and drink regularly. For staff, outdoor tasks are moved to the morning and evening, breaks are taken in the cooled staff room, and nobody works alone in an exposed area for longer than an hour. Some species need their own small changes. The tapirs and capybaras get extra time in their pools, the farm animals are brought into their open-sided barns at midday, and the reptile team checks that no tank in the reptile house is overheating, since the building warms up quickly in the afternoon sun. Birds in the\n\n===\n\nQuestion asked: Monday 2026-11-16 17:38\nQuestion: Koalas. Where do the koalas sleep?",
+     "prompt_matches_recorded_run": true,
+     "raw_output": "{\"category\": \"other_unknown\", \"confidence\": 0.1, \"answer\": \"Not found in the handbook.\", \"cited_chunk_ids\": []}",
+     "route": "human_review",
+     "reasons": [
+      "model_not_found",
+      "low_confidence"
+     ],
+     "category": "other_unknown",
+     "confidence": 0.1,
+     "answer": "Not found in the handbook.",
+     "cited": [],
+     "outcome": "handed_off_correctly",
+     "judge_note": null,
+     "input_tokens": 1573,
+     "output_tokens": 51,
+     "cost_usd": 0.0001828,
+     "run_id": "gen-20261208T142301",
+     "model": "claude-haiku-5-5"
+    },
+    "parent_child": {
+     "kept": [
+      {
+       "id": "kb-01-p3",
+       "score": 0.4404,
+       "title": "General feeding rules",
+       "section": "Red pandas",
+       "via": "kb-01-p3-c1",
+       "superseded_by": "",
+       "snippet": "Red pandas Our two red pandas, Indra and Momo, live in the wooded enclosure next to the tea garden. They spend most of the day high up in the trees and come down mainly in the early morning and the evening. Guests often have to ..."
+      },
+      {
+       "id": "kb-06-p3",
+       "score": 0.4098,
+       "title": "Safety procedures",
+       "section": "Heat procedure",
+       "via": "kb-06-p3-c6",
+       "superseded_by": "",
+       "snippet": "Heat procedure Hot days put animals, guests and staff under strain. The heat procedure starts automatically when the forecast for the day is above 30 degrees, and the duty supervisor announces it on the radio at the morning briefing. From that moment every zone follows ..."
+      },
+      {
+       "id": "kb-08-p1",
+       "score": 0.4056,
+       "title": "Animal fact sheets",
+       "section": "Sloths",
+       "via": "kb-08-p1-c1",
+       "superseded_by": "",
+       "snippet": "Sloths Sloths (two-toed), tropical house. Two adults, Pablo and Nina. They spend most of the day hanging still in the upper branches and come down to the feeding shelf in the late afternoon. Their coats need extra humidity in the dry indoor air: the fur ..."
+      }
+     ],
+     "dropped": [
+      {
+       "id": "kb-08-p8-c1",
+       "score": 0.399,
+       "title": "Animal fact sheets",
+       "section": "Red pandas"
+      },
+      {
+       "id": "kb-04-p3-c6",
+       "score": 0.3833,
+       "title": "Opening hours and area schedules",
+       "section": "Reptile house"
+      },
+      {
+       "id": "kb-08-p5-c1",
+       "score": 0.3722,
+       "title": "Animal fact sheets",
+       "section": "Owls"
+      }
+     ],
+     "prompt_user": "SOURCES\n\n[kb-01-p3] General feeding rules / Red pandas (effective 2024-02-01)\nRed pandas\nOur two red pandas, Indra and Momo, live in the wooded enclosure next to the tea garden. They spend most of the day high up in the trees and come down mainly in the early morning and the evening. Guests often have to look carefully to spot them, which is part of the charm, and the interpretation boards around the enclosure explain where to look and what the animals are doing at different times of day.\n\nRed pandas are easily stressed. Loud groups, sudden movements near the glass and crowds standing in one place for a long time can all cause them to hide for hours and skip meals. Signs of stress include pacing along the fence line, constant tail flicking and refusing to come down from the highest branches. Keepers record these signs on the enclosure sheet and tell the curator if they continue for more than a day.\n\nThe diet is mostly fresh bamboo, cut daily from the park's own plantation, together with a specialist pellet, a little fruit and the occasional egg as enrichment. Bamboo is hung in bundles at several heights so that both animals can eat at the same time without competing. Portions are weighed, uneaten leaves are collected the next morning, and any drop in appetite is reported to the vet immediately, because these animals hide illness well.\n\nTraining sessions take place twice a week and use small pieces of grape as rewards. Through training, both animals have learned to step onto the scale, to come to the front of the den when called and to accept a quick look at their paws and teeth. This makes health checks possible without catching or sedating them. Sessions are short, never more than ten minutes, and are stopped at once if either animal seems unsettled. All training is recorded on the enclosure sheet so that every keeper uses the same cues.\n\nMost species in the park have a public feeding talk, but the red pandas are the exception to that practice. Red panda meals are never in public: every portion is given behind the scenes, in the den beyond the visitor path, before opening or after the last guests have left. This holds for sponsors, members' events, school visits and private tours too, and keepers should explain kindly that the pair eat best when nobody is watching.\n\n---\n\n[kb-06-p3] Safety procedures / Heat procedure (effective 2025-05-01)\nHeat procedure\nHot days put animals, guests and staff under strain. The heat procedure starts automatically when the forecast for the day is above 30 degrees, and the duty supervisor announces it on the radio at the morning briefing. From that moment every zone follows the steps below until the supervisor ends the procedure in the evening.\n\nFor all animals, keepers check water bowls and pools every hour instead of twice a day, add ice blocks with fruit or fish frozen inside as enrichment, and run the sprinklers in the open enclosures during the hottest part of the afternoon. Animals that are old, young, pregnant or recovering from illness are watched more closely, and the vet is called at the first sign of heavy panting, weakness or loss of appetite.\n\nFor guests, extra water points are opened along the main paths, the first aid team is moved closer to the busiest zones, and staff remind people to wear hats and drink regularly. For staff, outdoor tasks are moved to the morning and evening, breaks are taken in the cooled staff room, and nobody works alone in an exposed area for longer than an hour.\n\nSome species need their own small changes. The tapirs and capybaras get extra time in their pools, the farm animals are brought into their open-sided barns at midday, and the reptile team checks that no tank in the reptile house is overheating, since the building warms up quickly in the afternoon sun. Birds in the aviary are given shallow bathing trays. Keepers note every change on their zone sheet, together with the temperature at the time, so that the curator can review the day afterwards and adjust the plan for the next hot spell. Unusual behaviour is always reported.\n\nThe penguins need one extra step, and it is easy to forget. Once the reading passes 35 degrees, the colony is moved to the shade zone behind the rocks, the covered area with the cooled pool and the misting fans. The birds are guided there by two keepers using the boards, and the main pool stays closed until the evening reading drops below 30 degrees again. The move is recorded on the bird zone sheet.\n\n---\n\n[kb-08-p1] Animal fact sheets / Sloths (effective 2025-09-01)\nSloths\nSloths (two-toed), tropical house. Two adults, Pablo and Nina. They spend most of the day hanging still in the upper branches and come down to the feeding shelf in the late afternoon. Their coats need extra humidity in the dry indoor air: the fur gets a fine water shower at 11:00 every day, using the hand sprayer kept by the tropical house door.\n\n===\n\nQuestion asked: Monday 2026-11-16 17:38\nQuestion: Koalas. Where do the koalas sleep?",
+     "prompt_matches_recorded_run": true,
+     "raw_output": "{\"category\": \"other_unknown\", \"confidence\": 0.1, \"answer\": \"Not found in the handbook.\", \"cited_chunk_ids\": []}",
+     "route": "human_review",
+     "reasons": [
+      "model_not_found",
+      "low_confidence"
+     ],
+     "category": "other_unknown",
+     "confidence": 0.1,
+     "answer": "Not found in the handbook.",
+     "cited": [],
+     "outcome": "handed_off_correctly",
+     "judge_note": null,
+     "input_tokens": 2507,
+     "output_tokens": 51,
+     "cost_usd": 0.0002762,
+     "run_id": "gen-20261208T142301",
+     "model": "claude-haiku-5-5"
+    }
+   }
+  },
+  {
+   "id": "Q-0017",
+   "key": "bears",
+   "title": "School trip to the bears at 18:00 (in November)",
+   "expected": {
+    "fixed": "Needs two facts from two documents: the memo (bear section 20:00, but leave when the gates close) and opening hours (gates 17:00 in winter). Fixed chunks ignore headings, so one chunk may hold both.",
+    "parent_child": "Returns whole sections. The bear section and the gate hours are different sections of opening-hours.md, so the model may only see the bear section and answer 20:00."
+   },
+   "question": "Evening school trip. School trip starting late, around 18:00. How long will they have at the bears? Thanks, Maya",
+   "ts": "2026-11-02 07:28:17+00:00",
+   "truth_fact": "17:00",
+   "needs_person": false,
+   "strategies": {
+    "fixed": {
+     "kept": [
+      {
+       "id": "kb-05-f1",
+       "score": 0.5947,
+       "title": "Memo: new bear area hours",
+       "section": "",
+       "via": "",
+       "superseded_by": "",
+       "snippet": "To: all staff in the forest zone, guest services and security From: the operations manager Date: 15 September 2026 From 1 October 2026 the bear section stays open later in the evening. The new closing time for the bear section is 20:00, every day of ..."
+      },
+      {
+       "id": "kb-04-f1",
+       "score": 0.6165,
+       "title": "Opening hours and area schedules",
+       "section": "General opening hours",
+       "via": "",
+       "superseded_by": "kb-05 (2026-09-15)",
+       "snippet": "General opening hours The park opens to guests at 09:00 every day of the year except 25 December. From April to September the gates close at 19:00, and from October to March they close at 17:00. Last entry is one hour before closing. Staff must ..."
+      },
+      {
+       "id": "kb-05-f2",
+       "score": 0.5563,
+       "title": "Memo: new bear area hours",
+       "section": "",
+       "via": "",
+       "superseded_by": "",
+       "snippet": "final check of the bear trail after the last guests have left, not before. Security will walk the trail together with the keeper on the first two evenings. Guest services will update the park map, the website and the entrance signs before 1 October. Until ..."
+      }
+     ],
+     "dropped": [],
+     "prompt_user": "SOURCES\n\n[kb-05-f1] Memo: new bear area hours (effective 2026-09-15)\nTo: all staff in the forest zone, guest services and security From: the operations manager Date: 15 September 2026 From 1 October 2026 the bear section stays open later in the evening. The new closing time for the bear section is 20:00, every day of the week. This replaces the earlier closing time printed in the opening hours document, which should no longer be used. The change follows the new viewing deck and the evening lighting installed over the summer. The bears have adapted well to the new lighting, and the curator of mammals has agreed that guests may remain on the trail until the new time. What this means in practice: The keeper on the late shift does the final check of the bear trail after the last guests have left, not before. Security will walk the trail together with the keeper on the first two evenings. Guest services\n\n---\n\n[kb-04-f1] Opening hours and area schedules / General opening hours (effective 2024-04-01)\nNOTE: superseded by kb-05 (2026-09-15)\nGeneral opening hours The park opens to guests at 09:00 every day of the year except 25 December. From April to September the gates close at 19:00, and from October to March they close at 17:00. Last entry is one hour before closing. Staff must be on site at least thirty minutes before opening, and the closing round starts fifteen minutes before the gates shut, when the public address system announces that the park is closing. Area closing times Some areas close earlier than the park itself so that keepers can settle the animals for the night. The aviary closes thirty minutes before the main gates. The bear area closes at 18:00, and staff begin guiding guests towards the exit of the bear trail ten minutes earlier. The farm and petting area close at 16:30 because the animals are brought in and counted before the evening feed. Closing times for\n\n---\n\n[kb-05-f2] Memo: new bear area hours (effective 2026-09-15)\nfinal check of the bear trail after the last guests have left, not before. Security will walk the trail together with the keeper on the first two evenings. Guest services will update the park map, the website and the entrance signs before 1 October. Until the new map is printed, please tell guests the new time when they ask. If the park itself closes earlier than the bear section, for example on winter days, guests leave the trail when the main gates close. Questions about this memo can be sent to the operations manager.\n\n===\n\nQuestion asked: Monday 2026-11-02 07:28\nQuestion: Evening school trip. School trip starting late, around 18:00. How long will they have at the bears? Thanks, Maya",
+     "prompt_matches_recorded_run": true,
+     "raw_output": "{\"category\": \"hours_schedules\", \"confidence\": 0.85, \"answer\": \"On Monday 2 November the main gates close at 17:00, and the last entry is 16:00, so a group arriving around 18:00 cannot enter. The bear section's new 20:00 closing time does not help here because guests must leave the trail when the main gates close on winter days.\", \"cited_chunk_ids\": [\"kb-04-f1\", \"kb-05-f1\", \"kb-05-f2\"]}",
+     "route": "answered",
+     "reasons": [],
+     "category": "hours_schedules",
+     "confidence": 0.85,
+     "answer": "On Monday 2 November the main gates close at 17:00, and the last entry is 16:00, so a group arriving around 18:00 cannot enter. The bear section's new 20:00 closing time does not help here because guests must leave the trail when the main gates close on winter days.",
+     "cited": [
+      "kb-04-f1",
+      "kb-05-f1",
+      "kb-05-f2"
+     ],
+     "outcome": "answered_wrong",
+     "judge_note": "The answer concludes the group cannot enter at all, rather than giving the expected key fact of 17:00 as the time they will have at the bears; it does not state a 17:00 bear-viewing end, and its 'cannot enter' conclusion is only partly right since the bear section closes at 20:00 under the memo but guests leave when main gates close at 17:00, so the answer's 'last entry 16:00' and 'cannot enter' framing is inferred from the general hours rule rather than explicitly stated for this group.",
+     "input_tokens": 1728,
+     "output_tokens": 570,
+     "cost_usd": 0.0004578,
+     "run_id": "gen-20261208T142301",
+     "model": "claude-haiku-5-5"
+    },
+    "parent_child": {
+     "kept": [
+      {
+       "id": "kb-07-w25",
+       "score": 0.5913,
+       "title": "Keepers' logbook (autumn 2026)",
+       "section": "",
+       "via": "kb-07-c25",
+       "superseded_by": "",
+       "snippet": "cut out twice this afternoon and the water stopped circulating. The fix is simple: open the grey control panel by the boathouse, hold the red button for five seconds, then enter the restart sequence 4417 and wait for the green light. If it cuts out ..."
+      },
+      {
+       "id": "kb-05-w2",
+       "score": 0.5687,
+       "title": "Memo: new bear area hours",
+       "section": "",
+       "via": "kb-05-c2",
+       "superseded_by": "",
+       "snippet": "To: all staff in the forest zone, guest services and security From: the operations manager Date: 15 September 2026 From 1 October 2026 the bear section stays open later in the evening. The new closing time for the bear section is 20:00, every day of ..."
+      },
+      {
+       "id": "kb-04-p2",
+       "score": 0.6303,
+       "title": "Opening hours and area schedules",
+       "section": "Area closing times",
+       "via": "kb-04-p2-c1",
+       "superseded_by": "kb-05 (2026-09-15)",
+       "snippet": "Area closing times Some areas close earlier than the park itself so that keepers can settle the animals for the night. The aviary closes thirty minutes before the main gates. The bear area closes at 18:00, and staff begin guiding guests towards the exit of ..."
+      }
+     ],
+     "dropped": [],
+     "prompt_user": "SOURCES\n\n[kb-07-w25] Keepers' logbook (autumn 2026) (effective 2026-10-01)\ncut out twice this afternoon and the water stopped circulating. The fix is simple: open the grey control panel by the boathouse, hold the red button for five seconds, then enter the restart sequence 4417 and wait for the green light. If it cuts out a third time in a day, call the technicians instead of restarting it again. Saturday 20 September. Members' morning in the savannah house, with around eighty members meeting the giraffes before opening. Kito was shy at first but came to the platform once the browse was ready. Two members asked about adopting an animal, and they were given the leaflet from the membership desk. The forecast for next week is dry and mild, so the outdoor yards will stay open longer. Sunday 21 September. One of the farm volunteers found a hedgehog in the hay store. It was checked by the vet team, found to be healthy and released in the wild garden behind the staff car park. Reminder to close the hay store door properly, as foxes have been seen near the farm at night as well. Monday 22 September. Staff meeting about the holiday season. The curator presented the new night walk dates and reminded everyone about the heat procedure, which will not be needed again until next spring. The forest zone team asked for an extra wheelbarrow. Ella and Marco have finished their volunteer induction and can now work in the farm without a shadow. Wednesday 24 September. A visitor reported a dropped phone inside the goat paddock. It was recovered by the farm keeper at closing time and handed to guest services. The petting area hand-washing station had no soap for part of the afternoon. The cleaning team has added it to their hourly round. Friday 26 September. Evening round in the farm. Bruno the big capybara was sitting outside again at closing and would not move, while the rest of the group had gone inside long ago. Tried food, tried calling, nothing. In the end the trick from the summer worked once more: Bruno only walks into his indoor stall when rock music is on, so we played it on the small speaker by the door and he trotted in within a minute. The speaker now stays by the door. Monday 29 September. Routine checks across all zones. The penguin pool pump was serviced. Two new rabbits arrived for the petting area and are in quarantine in the farm office pen for two weeks. The fence by the staff car park has a gap near the bins; maintenance has put up a temporary panel. Wednesday 1 October. First frost on the grass in the early morning. The heaters in the tropical house and the reptile house were switched to the winter programme. The hippo house heating was checked by maintenance and is working. The winter uniforms have arrived and can be collected from the store room after signing for them. Friday 3 October. The new bear area hours start this week, so the late shift keeper now does the bear trail check after the last guests leave. Security walked the trail with the keeper on both evenings. Guests enjoyed the new lighting, and several asked about evening events. The night walk team did a practice route on Thursday. Monday 6 October. The keeper team photo for the staff newsletter was taken at the main entrance. Please remember to return borrowed radios to the charging rack at the end of each shift, because three were missing this morning and were found in lockers. The farm office kettle has finally been replaced.\n\n---\n\n[kb-05-w2] Memo: new bear area hours (effective 2026-09-15)\nTo: all staff in the forest zone, guest services and security From: the operations manager Date: 15 September 2026 From 1 October 2026 the bear section stays open later in the evening. The new closing time for the bear section is 20:00, every day of the week. This replaces the earlier closing time printed in the opening hours document, which should no longer be used. The change follows the new viewing deck and the evening lighting installed over the summer. The bears have adapted well to the new lighting, and the curator of mammals has agreed that guests may remain on the trail until the new time. What this means in practice: The keeper on the late shift does the final check of the bear trail after the last guests have left, not before. Security will walk the trail together with the keeper on the first two evenings. Guest services will update the park map, the website and the entrance signs before 1 October. Until the new map is printed, please tell guests the new time when they ask. If the park itself closes earlier than the bear section, for example on winter days, guests leave the trail when the main gates close. Questions about this memo can be sent to the operations manager.\n\n---\n\n[kb-04-p2] Opening hours and area schedules / Area closing times (effective 2024-04-01)\nNOTE: superseded by kb-05 (2026-09-15)\nArea closing times\nSome areas close earlier than the park itself so that keepers can settle the animals for the night. The aviary closes thirty minutes before the main gates. The bear area closes at 18:00, and staff begin guiding guests towards the exit of the bear trail ten minutes earlier. The farm and petting area close at 16:30 because the animals are brought in and counted before the evening feed. Closing times for individual houses are shown on signs at each entrance.\n\n===\n\nQuestion asked: Monday 2026-11-02 07:28\nQuestion: Evening school trip. School trip starting late, around 18:00. How long will they have at the bears? Thanks, Maya",
+     "prompt_matches_recorded_run": true,
+     "raw_output": "{\"category\": \"hours_schedules\", \"confidence\": 0.8, \"answer\": \"The bear section now closes at 20:00 every day (effective 1 October 2026), so the school group can stay at the bears until 20:00, about two hours from 18:00. The old 18:00 closing time is superseded.\", \"cited_chunk_ids\": [\"kb-05-w2\", \"kb-04-p2\"]}",
+     "route": "answered",
+     "reasons": [],
+     "category": "hours_schedules",
+     "confidence": 0.8,
+     "answer": "The bear section now closes at 20:00 every day (effective 1 October 2026), so the school group can stay at the bears until 20:00, about two hours from 18:00. The old 18:00 closing time is superseded.",
+     "cited": [
+      "kb-05-w2",
+      "kb-04-p2"
+     ],
+     "outcome": "answered_wrong",
+     "judge_note": "The answer gives 20:00 as the current bear section closing time, but the expected key fact is 17:00, and the cited memo's 20:00 change does not match the key; the bot presents the 18:00 superseded value as replaced, so the answer's conclusion is wrong relative to the key.",
+     "input_tokens": 2626,
+     "output_tokens": 130,
+     "cost_usd": 0.0003276,
+     "run_id": "gen-20261208T142301",
+     "model": "claude-haiku-5-5"
+    }
+   }
+  }
+ ]
+}
