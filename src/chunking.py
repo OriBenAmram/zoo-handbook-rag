@@ -84,8 +84,11 @@ def parent_child_chunks(doc: KbDoc, cfg: ParentChild, strategy: str = "parent_ch
             ptext = (f"{s.heading}\n" if s.heading else "") + s.text
             meta = {**_base_meta(doc, strategy), "section": s.heading or "", "word_start": word_pos}
             parents.append(Chunk(pid, doc.doc_id, ptext, meta))
+            child_pos = word_pos + len((s.heading or "").split())
             for n, piece in enumerate(_pack(split_sentences(s.text), cfg.child_words), start=1):
-                children.append(Chunk(f"{pid}-c{n}", doc.doc_id, piece, {**meta, "parent_id": pid}))
+                children.append(Chunk(f"{pid}-c{n}", doc.doc_id, piece,
+                                      {**meta, "word_start": child_pos, "parent_id": pid}))
+                child_pos += len(piece.split())
             word_pos += len(ptext.split())
         return children, parents
 

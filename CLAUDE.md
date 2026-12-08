@@ -83,11 +83,11 @@ Owner decisions: what counts as a bad row; how reruns avoid duplicates.
 ### Phase 3 - RAG part 1: indexing
 Essence: prepare the handbook once, in advance: split documents into chunks, turn each into numbers (embedding), and store them in a vector DB that finds the closest ones fast.
 Owner decisions: chunk size and overlap; parent size; metadata fields; embedding model.
-- [ ] Write the `kb/` documents, the three case types and `kb/RULES.md`
-- [ ] Parsing: clean text, keep headings and `effective_date`
-- [ ] Two chunkers: fixed-size, and parent-child
-- [ ] Embedding with `sentence-transformers`
-- [ ] Two ChromaDB collections (one per strategy), with vector + text + metadata (doc id, section, parent id, effective_date)
+- [x] Write the `kb/` documents, the three case types and `kb/RULES.md`
+- [x] Parsing: clean text, keep headings and `effective_date`
+- [x] Two chunkers: fixed-size, and parent-child
+- [x] Embedding with `sentence-transformers`
+- [x] Two ChromaDB collections (one per strategy), with vector + text + metadata (doc id, section, parent id, effective_date)
 
 ### Phase 4 - RAG part 2: retrieval and augmentation
 Essence: for each question, find the most relevant chunks by meaning, then build the prompt the model will see: instruction + sources + the question.
