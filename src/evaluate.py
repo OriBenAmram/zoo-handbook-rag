@@ -162,9 +162,27 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--report", action="store_true")
+    g.add_argument("--dry-run", action="store_true")
+    g.add_argument("--judge", action="store_true")
     a = ap.parse_args()
-    rows = enrich(load_rows(), {})
-    print(f"{len(rows)} rows. Correctness source: key-fact match (judge not run yet)")
+    from src import judge
+    rows = load_rows()
+    if a.dry_run:
+        n, est = judge.estimate(rows)
+        print(f"judge: {sum(map(judge.needs_judging, rows))} rows need a verdict, {n} not cached; "
+              f"estimated ${est:.4f} (cap ${judge.JUDGE_BUDGET_USD:.2f})")
+        return
+    if a.judge:
+        from src.generate import ClaudeGenerator
+        n, est = judge.estimate(rows)
+        print(f"judging {n} new rows with {judge.JUDGE_MODEL}, estimated ${est:.4f}, cap ${judge.JUDGE_BUDGET_USD:.2f}")
+        _, stats = judge.judge_rows(rows, ClaudeGenerator(judge.JUDGE_MODEL, judge.JUDGE_SCHEMA))
+        judge.log_eval_run("judge", judge.JUDGE_MODEL, stats)
+        print(f"judge done: {stats['api_calls']} calls, {stats['cache_hits']} cached, actual ${stats['spent_usd']:.4f}")
+        return
+    verdicts = judge.cached_verdicts(rows)
+    rows = enrich(rows, verdicts)
+    print(f"{len(rows)} rows. Correctness source: judge for {len(verdicts)} rows, key-fact match for the rest")
     print_buckets(rows)
     print_categories(rows)
     for s in ("fixed", "parent_child"):

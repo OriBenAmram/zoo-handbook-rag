@@ -79,3 +79,30 @@ def test_kpis():
                    row(qid="Q-3", route="human_review", reasons=["model_not_found"], person="true", case="absent")], {})
     k = kpis(rows)
     assert k["auto_handling"] == 0.5 and k["accuracy"] == 1.0 and k["no_answer_answered"] == 0.0
+
+
+class FakeJudge:
+    """Returns a fixed verdict; $0.10 per call."""
+    def __init__(self):
+        self.calls = 0
+
+    def generate(self, prompt):
+        from src.generate import Generation
+        self.calls += 1
+        v = '{"fact_correct": true, "presents_superseded_as_current": false, "supported_by_cited": true, ' \
+            '"unsupported_claims": [], "note": "ok"}'
+        return Generation(v, 1_000_000, 0, "mock", "end_turn")
+
+
+def test_judge_respects_budget_and_skips_handoffs(tmp_path, monkeypatch):
+    import src.judge as judge
+    from src.budgeted import BudgetExceeded
+    monkeypatch.setattr(judge, "cited_texts", lambda r: {"kb-03-p2": "text"})
+    rows = [dict(row(qid=f"Q-{i}"), ts="2026-11-17", text="q", raw_output="{}", prompt_hash="h") for i in range(10)]
+    rows.append(dict(row(qid="Q-x", route="human_review", reasons=["always_person"]), ts="t", text="q",
+                     raw_output="{}", prompt_hash="h"))
+    assert sum(map(judge.needs_judging, rows)) == 10
+    gen = FakeJudge()
+    with pytest.raises(BudgetExceeded):
+        judge.judge_rows(rows, gen, budget=0.25, cache_path=tmp_path / "j.jsonl")
+    assert gen.calls <= 3 + 3  # stops submitting once over budget (up to workers-1 in flight)
