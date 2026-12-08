@@ -76,9 +76,9 @@ Owner decisions: categories; the mix of question types.
 ### Phase 2 - Ingest and clean
 Essence: turn the raw staff-form file into one clean table in BigQuery, safely and repeatably.
 Owner decisions: what counts as a bad row; how reruns avoid duplicates.
-- [ ] Parser and validation to one schema (id, ts, channel, text). Note: BigQuery load jobs fail on malformed JSON lines by default, so parse in Python first and quarantine bad lines
-- [ ] Bad rows go to a `quarantine` table with a reason
-- [ ] Load raw -> staging -> clean; rerun gives identical row counts (test it)
+- [x] Parser and validation to one schema (id, ts, channel, text). Note: BigQuery load jobs fail on malformed JSON lines by default, so parse in Python first and quarantine bad lines
+- [x] Bad rows go to a `quarantine` table with a reason
+- [x] Load raw -> staging -> clean; rerun gives identical row counts (test it)
 
 ### Phase 3 - RAG part 1: indexing
 Essence: prepare the handbook once, in advance: split documents into chunks, turn each into numbers (embedding), and store them in a vector DB that finds the closest ones fast.
