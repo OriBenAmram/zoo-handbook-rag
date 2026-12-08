@@ -263,6 +263,61 @@ def chunking_table(rows: list[dict]) -> dict:
     return out
 
 
+def rule_table(rows: list[dict]) -> list[tuple]:
+    """(rule, case, cells) per answerable rule: answered / wrong / accuracy for each strategy, worst first."""
+    out = []
+    rules = sorted({r["truth"]["rule_id"] for r in rows if not r["det"]["needs_person"]})
+    for rid in rules:
+        cells, worst = [], 0
+        for s in ("fixed", "parent_child"):
+            rr = [r for r in rows if r["strategy"] == s and r["truth"]["rule_id"] == rid]
+            ans = [r for r in rr if r["route"] == "answered"]
+            wrong = sum(r["outcome"] == "answered_wrong" for r in ans)
+            worst = max(worst, wrong)
+            cells += [f"{len(ans)}/{len(rr)}", str(wrong), f"{(len(ans) - wrong) / len(ans):.0%}" if ans else "-"]
+        case = next(r["truth"]["case_type"] for r in rows if r["truth"]["rule_id"] == rid)
+        out.append((worst, rid, case, cells))
+    return [(rid, case, cells) for _, rid, case, cells in sorted(out, key=lambda x: (-x[0], x[1]))]
+
+
+def v2_section(rows: list[dict]) -> list[str]:
+    """v1 vs v2 (one bounded post-hoc iteration) if results_v2 exists."""
+    from src.iterate_v2 import compare, load_v2
+    v2 = load_v2()
+    if not v2:
+        return []
+    c = compare(rows, v2)
+    L = ["", "## One improvement iteration: v2 = parent-child + neighbouring sections (post-hoc)", "",
+         "> **Disclosure:** this change was designed *after* seeing the v1 errors, and is measured on the rows it "
+         "was designed for (the 40 parent-child bear rows) plus a stratified regression sample of 40 other "
+         "parent-child rows. The v2 numbers are not clean held-out numbers. **v1 remains the reported result.**", "",
+         "- *Tried:* top-k 3 -> 5 brought the gate-hours section (`kb-04-p1`) into the sources for only 5/40 bear "
+         "questions (it is not semantically close to 'bear closing'): rejected. Returning the sections just before "
+         "and after each retrieved section brought it in for 40/40 at similar prompt growth: chosen (generic, no "
+         "rule-specific logic).",
+         "- *Outcome:* the retrieval gap closed (40/40), but the answer gap only partly: answers still lead with "
+         "'20:00' and mention the winter clause without applying it to the November date. Not fixed, so per the "
+         "one-iteration rule v2 is documented and not adopted.", "",
+         "| rows | version | answered | answered correct | answered wrong | correct (any route) |", "|---|---|---|---|---|---|"]
+    for name, d in c["groups"].items():
+        for tag in ("v1", "v2"):
+            x = d[tag]
+            L.append(f"| {name} (n={x['n']}) | {tag} | {x['answered']} | {x['answered_correct']} | {x['answered_wrong']} | "
+                     f"{x['correct_any_route']} |")
+    L += ["", "| case type | v1 correct / wrong / n | v2 correct / wrong / n |", "|---|---|---|"]
+    for ct, d in c["types"].items():
+        L.append(f"| {ct} | {' / '.join(map(str, d['v1']))} | {' / '.join(map(str, d['v2']))} |")
+    L += ["", "| rule | v1 outcomes | v2 outcomes |", "|---|---|---|"]
+    for rid in sorted(c["rules"]):
+        fmt = lambda x: ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in sorted(x.items()))  # noqa: E731
+        L.append(f"| {rid} | {fmt(c['rules'][rid].get('v1', {}))} | {fmt(c['rules'][rid].get('v2', {}))} |")
+    L += ["", "| version | model calls | input tokens | output tokens | cost USD |", "|---|---|---|---|---|"]
+    for tag, t in c["tokens"].items():
+        L.append(f"| {tag} | {t['calls']} | {t['input_tokens']:,} | {t['output_tokens']:,} | {t['cost_usd']:.4f} |")
+    L.append("- Fixed-size was not changed in v2 (its numbers are v1).")
+    return L
+
+
 def golden_set(rows: list[dict], per_type: int = 5, seed: int = 11) -> list[dict]:
     """30 rows (5 per case type, parent_child) for the owner to label by hand; judge verdicts not shown."""
     import random
@@ -304,7 +359,7 @@ def write_outputs(rows: list[dict], chosen: dict) -> None:
         cells = [f"{ct[s][c]['hit']}/{ct[s][c]['n']} / {ct[s][c]['correct']}/{ct[s][c]['n']} / {ct[s][c]['found_not_correct']}"
                  for s in ("fixed", "parent_child")]
         L.append(f"| {c} | " + " | ".join(cells) + " |")
-    L += ["", "## KPIs at the current threshold 0.70 (all 402 questions)", "",
+    L += ["", "## Operating point: threshold 0.70 (all 402 questions, v1 = the reported result)", "",
           f"Targets: automatic handling >= {TARGET_AUTO:.0%}, accuracy >= {TARGET_ACCURACY:.0%}, "
           f"no-answer questions answered <= {TARGET_WRONG:.0%}. 'Wrong among answered' = 1 - accuracy.", "",
           "| strategy | auto handling | accuracy | wrong among answered | no-answer answered | answered | cost USD |",
@@ -318,25 +373,49 @@ def write_outputs(rows: list[dict], chosen: dict) -> None:
                     if r["truth"]["rule_id"] in ("R06", "R25") else r["correct"]) for r in rows if r["strategy"] == s]
         L.append(f"- Sensitivity, {s}: scoring the 80 bear rows by key-fact match (answer contains 17:00) instead of "
                  f"the judge gives accuracy {kpis(alt)['accuracy']:.1%}.")
-    L += ["", "## Threshold sweep (tune half) and the chosen threshold (test half)", "",
-          "Questions are split 50/50 by a hash of the id: the threshold is chosen on `tune`, reported on `test`. "
-          "Marks: auto / accuracy / no-answer.", ""]
+    L += ["", "## Errors by rule (operating point 0.70)", "",
+          "Questions are generated from templates, so errors cluster by rule. Answerable rules only; "
+          "accuracy = correct among answered.", "",
+          "| rule | case | fixed answered | fixed wrong | fixed accuracy | parent_child answered | parent_child wrong | parent_child accuracy |",
+          "|---|---|---|---|---|---|---|---|"]
+    for rid, case, cells in rule_table(rows):
+        L.append(f"| {rid} | {case} | " + " | ".join(cells) + " |")
+    L += ["", "## Full threshold sweep (all 402 questions)", "",
+          "Marks: auto / accuracy / no-answer. **No threshold meets both the automation and the accuracy target, "
+          "for either strategy.** Raising the threshold removes mostly correct answers, because the wrong answers "
+          "are confident (0.80-0.90).", ""]
+    for s, res in sweep(rows).items():
+        L += [f"**{s}**", "", "| thr | auto | accuracy | no-answer answered | answered | meets |", "|---|---|---|---|---|---|"]
+        for t, k, ok in res:
+            mark = "".join("✓" if ok[x] else "✗" for x in ("auto", "accuracy", "no_answer"))
+            bold = "**" if t == 0.70 else ""
+            L.append(f"| {bold}{t:.2f}{bold} | {k['auto_handling']:.1%} | {k['accuracy']:.1%} | "
+                     f"{k['no_answer_answered']:.1%} | {k['answered']} | {mark} |")
+        L.append("")
+    L += ["## What the pre-set selection rule produced (tune half -> test half)", "",
+          "Rule, fixed before looking: on the tune half pick the lowest threshold that meets all three targets; if "
+          "none does, pick the most accurate one. The questions are split 50/50 by a hash of the id. Since no "
+          "threshold meets the targets, the rule produced 0.90. **This is shown as what the rule produced, not "
+          "adopted:** the operating point stays 0.70, because 0.90 hands off most answerable questions and still "
+          "misses 95% for parent-child.", ""]
     for half in ("tune", "test"):
         sw = sweep([r for r in rows if r["split"] == half])
         for s, res in sw.items():
             if half == "tune":
-                L += [f"**{s}** (tune, n={res[0][1]['n']})", "", "| thr | auto | accuracy | no-answer answered | answered | meets |",
-                      "|---|---|---|---|---|---|"]
-                for t, k, ok in res:
-                    mark = "".join("✓" if ok[x] else "✗" for x in ("auto", "accuracy", "no_answer"))
-                    L.append(f"| {t:.2f} | {k['auto_handling']:.1%} | {k['accuracy']:.1%} | {k['no_answer_answered']:.1%} | "
-                             f"{k['answered']} | {mark} |")
-                L += ["", f"Chosen **{chosen[s][0]:.2f}**: {chosen[s][1]}.", ""]
+                L.append(f"- Tune half, {s} (n={res[0][1]['n']}): rule produced **{chosen[s][0]:.2f}** ({chosen[s][1]}).")
             else:
                 t = chosen[s][0]
                 k = next(k for tt, k, _ in res if tt == t)
-                L.append(f"- **Test half, {s} at {t:.2f}:** auto {k['auto_handling']:.1%}, accuracy {k['accuracy']:.1%}, "
+                L.append(f"- Test half, {s} at {t:.2f}: auto {k['auto_handling']:.1%}, accuracy {k['accuracy']:.1%}, "
                          f"no-answer answered {k['no_answer_answered']:.1%} (n={k['n']}).")
+    L += ["", "## Post-hoc diagnostic (NOT a result)", "",
+          "Computed after seeing which rules fail; it explains the gap and must not be quoted as performance."]
+    for s in ("fixed", "parent_child"):
+        nb = [r for r in rows if r["strategy"] == s and r["truth"]["rule_id"] not in ("R06", "R25")]
+        k = kpis(nb, lambda r: route_at(r, 0.70))
+        L.append(f"- {s} without the two bear rules (R06, R25) at 0.70: auto {k['auto_handling']:.1%}, "
+                 f"accuracy {k['accuracy']:.1%}.")
+    L += v2_section(rows)
     g = grounding_report(rows)
     L += ["", "## Citations and grounding", "",
           "| strategy | answered | cited id not retrieved | claims not in cited chunks (judge, strict) | updated: correct / cite old doc too / old value as current | absent answered |",

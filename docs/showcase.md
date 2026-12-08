@@ -35,6 +35,7 @@ Real recorded outputs from the Phase 5 run (`claude-haiku-5-5`, threshold 0.70) 
 - *Parent-child:* "can stay at the bears until 20:00, about two hours" (confidence 0.80). Wrong, and confident. The 17:00 gate time lives in a *different section* (General opening hours, `kb-04-p1`) from the one retrieved (Area closing times, `kb-04-p2`). Whole-section parents cannot bridge two sections.
 - *Fixed-size:* "gates close at 17:00, so a group arriving around 18:00 cannot enter". Its chunk `kb-04-f1` ignores headings and happened to span both.
 - *Twist:* my answer key said 20:00 at first. The first judge run exposed it: **the model was right and the key was wrong.** All 40 parent-child bear answers are wrong (40 of its 44 wrong answers at 0.70).
+- *One fix attempt (v2, post-hoc):* also returning the neighbouring sections put the gate hours in front of the model 40/40 times (top-5 managed 5/40). Wrong bear answers fell from 40 to 25, but the model still leads with "20:00" and mentions the winter clause without applying it to a November date. Retrieval gap closed, reasoning gap open; v1 stays the result.
 
 **2. Q-0037: "Pond water isn't moving at the flamingos, how do I restart the pump?"** (type B, logbook)
 - *Fixed-size:* found the code: "hold the red button for five seconds, enter 4417". Then it labelled the question `incidents`, so it went to a person anyway.
