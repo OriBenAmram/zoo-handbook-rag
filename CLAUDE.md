@@ -103,7 +103,7 @@ Essence: the model reads the prompt and returns a category, a confidence and an 
 Owner decisions: confidence threshold (final after Phase 6); validation rules; the "no answer" behavior.
 - [x] Output JSON: `{category, confidence, answer, cited_chunk_ids}`
 - [x] Validation: valid JSON, category allowed, cited ids really retrieved, confidence >= threshold, category not in the always-a-person list
-- [ ] No chunk passes the cutoff -> "not found" without calling the model
+- [x] No chunk passes the cutoff -> "not found" without calling the model
 - [ ] Failures go to `human_review`; the rest to `answered`
 - [ ] Run on all clean rows with both chunking strategies, write results to BigQuery, log tokens and cost
 
