@@ -10,7 +10,7 @@ from tests.mock_generator import MockGenerator
 LEMUR_SRC = Hit("kb-03-p2", "kb-03", "Lemur feeding", "Visitor feeding", "2025-06-01", "", 0.71, "Only a senior keeper...")
 
 
-def fake_retrieve(question, strategy):
+def fake_retrieve(question, strategy, **kw):
     if "pump" in question:
         return RetrievalResult(question, strategy, [])  # nothing passes the cutoff
     return RetrievalResult(question, strategy, [LEMUR_SRC])

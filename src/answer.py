@@ -72,9 +72,9 @@ def _iso(ts) -> str:
     return ts.isoformat() if isinstance(ts, datetime) else str(ts)
 
 
-def prepare(q: dict, strategy: str) -> Task:
+def prepare(q: dict, strategy: str, neighbours: bool = False) -> Task:
     """Retrieve and build the prompt. No source passes the cutoff -> final 'not found', no model call."""
-    r = retrieve(q["text"], strategy)
+    r = retrieve(q["text"], strategy, neighbours=neighbours)
     res = Result(q["id"], strategy, _iso(q["ts"]), q["text"], [h.source_id for h in r.sources],
                  max((h.similarity for h in r.sources), default=None))
     if r.not_found:

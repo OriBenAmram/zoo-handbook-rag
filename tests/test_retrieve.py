@@ -83,3 +83,16 @@ def test_grounding_removes_every_doc_holding_the_fact():
     from src.grounding import RULE, excluded_docs
     assert excluded_docs(RULE["R06"]) == ("kb-04", "kb-05")  # memo, old doc, and gate hours
     assert excluded_docs(RULE["R24"]) == ("kb-02", "kb-13")
+
+
+@needs_index
+def test_neighbours_add_adjacent_sections_only_in_v2():
+    q = "Evening school trip. School trip starting late, around 18:00. How long will they have at the bears? Thanks, Maya"
+    v1 = [h.source_id for h in retrieve(q, "parent_child").sources]
+    v2 = retrieve(q, "parent_child", neighbours=True)
+    ids = [h.source_id for h in v2.sources]
+    assert "kb-04-p2" in v1 and "kb-04-p1" not in v1  # the v1 gap: gate hours are one section up
+    assert {"kb-04-p1", "kb-04-p3"} <= set(ids) and set(v1) <= set(ids)
+    assert len(ids) == len(set(ids))
+    nb = next(h for h in v2.sources if h.source_id == "kb-04-p1")
+    assert nb.matched_child_id == "neighbour of kb-04-p2" and nb.superseded_by  # kb-05 still flagged newer

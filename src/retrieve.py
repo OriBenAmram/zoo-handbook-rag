@@ -82,6 +82,33 @@ def to_parents(hits: list[Hit], strategy: str = "parent_child") -> list[Hit]:
     return list(out.values())
 
 
+def add_neighbours(hits: list[Hit], strategy: str = "parent_child") -> list[Hit]:
+    """v2: after each section parent, also return the sections just before and after it in the same document.
+
+    Generic fix for exceptions that live in an adjacent section (Phase 6: bear hours vs gate hours).
+    Window parents (documents without headings) are already 600-word windows and get no neighbours.
+    A neighbour inherits the score of the section it sits next to.
+    """
+    parents = load_parents()[strategy]
+    out: list[Hit] = []
+    seen: set[str] = set()
+    for h in hits:
+        doc, sep, n = h.source_id.rpartition("-p")
+        ids = [h.source_id]
+        if sep and n.isdigit():
+            ids = [f"{doc}-p{j}" for j in (int(n) - 1, int(n), int(n) + 1)]
+        for pid in ids:
+            if pid in parents and pid not in seen:
+                seen.add(pid)
+                if pid == h.source_id:
+                    out.append(h)
+                else:
+                    p = parents[pid]
+                    out.append(Hit(pid, h.doc_id, h.title, p["metadata"]["section"], h.effective_date, h.supersedes,
+                                   h.similarity, p["text"], matched_child_id=f"neighbour of {h.source_id}"))
+    return out
+
+
 def _parent_id(child_id: str, parents: dict) -> str:
     """kb-03-p2-c3 -> kb-03-p2 ; kb-07-c5 -> kb-07-w5 (window parent of a document without headings)."""
     head, _, tail = child_id.rpartition("-c")
@@ -124,8 +151,11 @@ def order_by_date(hits: list[Hit]) -> list[Hit]:
 
 
 def retrieve(question: str, strategy: str, top_k: int = TOP_K, cutoff: float = CUTOFF,
-             exclude_docs: tuple[str, ...] = ()) -> RetrievalResult:
-    """The whole retrieval step for one question and one strategy."""
+             exclude_docs: tuple[str, ...] = (), neighbours: bool = False) -> RetrievalResult:
+    """The whole retrieval step for one question and one strategy (neighbours=True is the v2 variant)."""
     kept, dropped = apply_cutoff(search(question, strategy, exclude_docs=exclude_docs), cutoff)
     kept = to_parents(kept, strategy) if strategy == "parent_child" else dedupe(kept)
-    return RetrievalResult(question, strategy, order_by_date(kept[:top_k]), dropped)
+    kept = kept[:top_k]
+    if neighbours and strategy == "parent_child":
+        kept = add_neighbours(kept, strategy)
+    return RetrievalResult(question, strategy, order_by_date(kept), dropped)
