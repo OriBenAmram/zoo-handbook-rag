@@ -104,7 +104,7 @@ Owner decisions: confidence threshold (final after Phase 6); validation rules; t
 - [x] Output JSON: `{category, confidence, answer, cited_chunk_ids}`
 - [x] Validation: valid JSON, category allowed, cited ids really retrieved, confidence >= threshold, category not in the always-a-person list
 - [x] No chunk passes the cutoff -> "not found" without calling the model
-- [ ] Failures go to `human_review`; the rest to `answered`
+- [x] Failures go to `human_review`; the rest to `answered`
 - [ ] Run on all clean rows with both chunking strategies, write results to BigQuery, log tokens and cost
 
 ### Phase 6 - Evaluate
