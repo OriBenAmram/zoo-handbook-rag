@@ -101,8 +101,8 @@ Owner decisions: top-k; similarity cutoff; how conflicting sources are handled (
 ### Phase 5 - Generation and validation
 Essence: the model reads the prompt and returns a category, a confidence and an answer with citations. Code then checks it and sends doubtful ones to a person.
 Owner decisions: confidence threshold (final after Phase 6); validation rules; the "no answer" behavior.
-- [ ] Output JSON: `{category, confidence, answer, cited_chunk_ids}`
-- [ ] Validation: valid JSON, category allowed, cited ids really retrieved, confidence >= threshold, category not in the always-a-person list
+- [x] Output JSON: `{category, confidence, answer, cited_chunk_ids}`
+- [x] Validation: valid JSON, category allowed, cited ids really retrieved, confidence >= threshold, category not in the always-a-person list
 - [ ] No chunk passes the cutoff -> "not found" without calling the model
 - [ ] Failures go to `human_review`; the rest to `answered`
 - [ ] Run on all clean rows with both chunking strategies, write results to BigQuery, log tokens and cost
