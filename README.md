@@ -2,7 +2,7 @@
 
 **When should a bot answer a staff question, and when should a person?** A small end-to-end RAG pipeline over an invented zoo staff handbook: staff questions → clean → BigQuery → retrieval → Claude → validation (unsure goes to a person) → KPIs → an interactive page.
 
-![The page: three recorded questions, two chunking strategies side by side](docs/img/hero.gif)
+![The page: three recorded questions, two chunking strategies side by side](docs/hero.gif)
 
 <!-- OWNER TEXT: Intro. Paste the owner's intro section here. -->
 > *Intro: owner's text to be merged here.*

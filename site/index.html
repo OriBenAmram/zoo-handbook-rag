@@ -68,10 +68,16 @@ details summary { cursor: pointer; color: var(--ink-2); font-size: .9rem; margin
 .svg-text { fill: var(--ink-2); font-size: 11px; }
 .svg-ink { fill: var(--ink); font-size: 11px; }
 .toggle { font: inherit; font-size: .82rem; background: none; border: 0; color: var(--ink-2); text-decoration: underline; cursor: pointer; padding: 0; }
-.diagram text { font-size: 12px; fill: var(--ink); }
-.diagram .lbl { fill: var(--ink-2); font-size: 11px; }
-.diagram rect { fill: var(--surface); stroke: var(--axis); }
-.diagram path { stroke: var(--axis); fill: none; stroke-width: 1.5; }
+.flow { display: grid; grid-template-columns: 1fr 28px 1fr 28px 1fr 28px 1.15fr; align-items: stretch; }
+.stage { background: var(--surface); border: 1px solid var(--ring); border-top: 4px solid var(--s1); border-radius: 14px; padding: 16px 18px; }
+.stage .n { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--s1); color: #fff; font-weight: 700; font-size: 15px; }
+.stage h3 { font-size: 1.15rem; margin: 10px 0 6px; }
+.stage p { margin: 0; color: var(--ink-2); font-size: .98rem; line-height: 1.45; }
+.stage .fig { color: var(--ink); font-weight: 650; }
+.arrow { display: grid; place-items: center; color: var(--s1); font-size: 26px; font-weight: 700; }
+.route { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; font-size: .98rem; color: var(--ink); }
+.route i { flex: none; width: 4px; align-self: stretch; border-radius: 2px; }
+@media (max-width: 860px) { .flow { grid-template-columns: 1fr; } .arrow { transform: rotate(90deg); height: 28px; } }
 textarea { width: 100%; font: inherit; padding: 10px; border-radius: 10px; border: 1px solid var(--ring); background: var(--surface); color: var(--ink); }
 footer { margin-top: 64px; color: var(--ink-2); font-size: .85rem; }
 </style>
@@ -89,12 +95,20 @@ footer { margin-top: 64px; color: var(--ink-2); font-size: .85rem; }
   <section data-shot="pipeline">
     <h2>The pipeline</h2>
     <p class="sub">Each question goes through the same steps. Any red flag sends it to a person.</p>
-    <div class="card">
-      <svg class="diagram" viewBox="0 0 1060 210" role="img" aria-label="Pipeline: staff form, clean, BigQuery, retrieve, prompt, model, validate, then answered or human review, then KPIs">
-        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-          <path d="M0,0 L10,5 L0,10" style="fill:var(--axis);stroke:none"/></marker></defs>
-        <g id="diagram-boxes"></g>
-      </svg>
+    <div class="flow" role="list" aria-label="Pipeline in four stages">
+      <div class="stage" role="listitem"><span class="n">1</span><h3>Ingest and clean</h3>
+        <p>Staff-form JSON is parsed in Python; broken rows go to quarantine with a reason. <span class="fig" id="st-ingest"></span></p></div>
+      <div class="arrow" aria-hidden="true">→</div>
+      <div class="stage" role="listitem"><span class="n">2</span><h3>Retrieve</h3>
+        <p>Find the closest handbook pieces by meaning: <span class="fig">top-3, cutoff 0.40</span>. Newer documents first; older ones are marked superseded.</p></div>
+      <div class="arrow" aria-hidden="true">→</div>
+      <div class="stage" role="listitem"><span class="n">3</span><h3>Generate</h3>
+        <p><span class="fig">Claude Haiku 5.5</span> reads only the sources and the question date, and returns JSON: category, confidence, answer, cited ids.</p></div>
+      <div class="arrow" aria-hidden="true">→</div>
+      <div class="stage" role="listitem"><span class="n">4</span><h3>Validate and route</h3>
+        <p>Code checks the reply, then sends it one of two ways:</p>
+        <div class="route"><i style="background:var(--good)"></i><span><strong>✓ Answered</strong>: valid, cites what was retrieved, confidence ≥ 0.70</span></div>
+        <div class="route"><i style="background:var(--warning)"></i><span><strong>⚑ To a person</strong>: no source, low confidence, invalid, “not found”, or an incident</span></div></div>
     </div>
   </section>
 
@@ -197,21 +211,8 @@ const status = (ok, yes = 'Pass', no = 'Fail') => `<span class="status ${ok ? 'p
 el('meta').textContent = `Model ${D.model} · ${D.pipeline.clean} clean questions (${D.pipeline.quarantine} broken rows quarantined) · ` +
   `total API cost of the whole project so far $${D.costs.total_usd.toFixed(2)} · data snapshot ${D.generated_at.slice(0, 10)}`;
 
-// ---------- pipeline diagram ----------
-(function diagram() {
-  const boxes = [
-    ['Staff form', 'JSON, ~5% broken', 10, 20], ['Parse & clean', 'bad rows → quarantine', 150, 20], ['BigQuery', 'clean_questions', 290, 20],
-    ['Retrieve', 'top-3, cutoff 0.40', 430, 20], ['Prompt', 'sources + date', 570, 20], ['Claude Haiku', 'JSON answer', 710, 20],
-    ['Validate', 'cited? sure? allowed?', 850, 20],
-    ['Answered', 'to the staff member', 850, 130], ['Human review', 'any red flag', 640, 130], ['KPIs & alerts', 'SQL views', 430, 130]];
-  let g = '';
-  for (const [t, s, x, y] of boxes) g += `<rect x="${x}" y="${y}" width="128" height="56" rx="10"/><text x="${x + 64}" y="${y + 24}" text-anchor="middle" font-weight="600">${t}</text><text class="lbl" x="${x + 64}" y="${y + 42}" text-anchor="middle">${s}</text>`;
-  for (let i = 0; i < 6; i++) { const x = 10 + 140 * i + 128; g += `<path d="M${x},48 L${x + 12},48" marker-end="url(#ah)"/>`; }
-  g += `<path d="M914,76 L914,130" marker-end="url(#ah)"/><text class="lbl" x="920" y="108">all checks pass</text>`;
-  g += `<path d="M880,76 C860,110 800,140 768,150" marker-end="url(#ah)"/><text class="lbl" x="560" y="104">red flag: no source · low confidence · invalid · incident</text>`;
-  g += `<path d="M640,158 L558,158" marker-end="url(#ah)"/><path d="M850,190 C760,205 620,205 558,176" marker-end="url(#ah)"/>`;
-  el('diagram-boxes').innerHTML = g;
-})();
+// ---------- pipeline stages ----------
+el('st-ingest').textContent = `${D.pipeline.raw} lines → ${D.pipeline.quarantine} quarantined → ${D.pipeline.clean} clean questions in BigQuery.`;
 
 // ---------- demo ----------
 function srcList(v) {
