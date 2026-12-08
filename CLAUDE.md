@@ -121,7 +121,7 @@ Owner decisions: which chunking to keep; the threshold.
 ### Phase 7 - Measure the owner's KPIs
 Essence: compute exactly the KPIs the owner defined in `docs/kpis.md` from the real results, compare to targets and baseline, show a trend.
 Owner decisions: whether any target changes now that we have real numbers; alert thresholds; owners.
-- [ ] SQL views in `sql/` for every KPI in `docs/kpis.md`, target and actual side by side
+- [x] SQL views in `sql/` for every KPI in `docs/kpis.md`, target and actual side by side
 - [ ] The acceptance checks from `docs/kpis.md` as pass/fail tests
 - [ ] Alert rule: flag a day when a KPI crosses its threshold
 - [ ] Daily counts for the trend line
