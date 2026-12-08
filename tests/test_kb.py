@@ -34,6 +34,9 @@ def test_every_planned_doc_exists_with_matching_front_matter():
 def test_key_facts_are_in_their_docs(rule):
     for fact in facts_of(rule):
         assert any(contains_fact(KB[d].full_text, fact, ()) for d in rule.doc_ids), (rule.rule_id, fact)
+    if rule.winter_fact:  # the gate time lives in the opening-hours doc; the memo says gates win in winter
+        assert contains_fact(KB["kb-04"].full_text, rule.winter_fact[0], ())
+        assert "winter" in KB["kb-05"].full_text
 
 
 @pytest.mark.parametrize("rule", [r for r in RULES if r.case_type == "updated"], ids=lambda r: r.rule_id)

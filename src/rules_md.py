@@ -26,6 +26,9 @@ def render_rules_md() -> str:
         if r.day_facts:
             fact = f"Tuesday: {r.day_facts['tuesday'][0]} / other days: {r.day_facts['other'][0]}"
             variants = ", ".join(v for f in r.day_facts.values() for v in f[1])
+        elif r.winter_fact:
+            fact = f"Apr-Sep: {r.key_fact} / Oct-Mar: {r.winter_fact[0]} (park gates close first)"
+            variants = ", ".join(r.variants + r.winter_fact[1])
         else:
             fact, variants = r.key_fact, ", ".join(r.variants)
         source = " + ".join(files[d] for d in r.doc_ids)

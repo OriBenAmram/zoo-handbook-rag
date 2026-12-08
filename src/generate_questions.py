@@ -86,9 +86,9 @@ def add_noise(body: str, rng: random.Random) -> str:
 
 
 def truth_row(rule: Rule, ts: str) -> dict:
-    """The answer key for one question; day-dependent facts use the question's weekday."""
-    weekday = datetime.strptime(ts, "%Y-%m-%dT%H:%M:%SZ").weekday()
-    fact, variants = expected_fact(rule, weekday)
+    """The answer key for one question; day- and season-dependent facts use the question's date."""
+    d = datetime.strptime(ts, "%Y-%m-%dT%H:%M:%SZ")
+    fact, variants = expected_fact(rule, d.weekday(), d.month)
     return {
         "case_type": rule.case_type,
         "true_category": rule.category,

@@ -64,6 +64,9 @@ class Rule:
     needs_person: bool = False
     # Day-dependent truth: {"tuesday": (fact, variants), "other": (fact, variants)}, chosen from the question date.
     day_facts: dict | None = field(default=None, hash=False, compare=False)
+    # Season-dependent truth: (fact, variants) for questions dated October-March, when the park gates
+    # (17:00) close before the bear section (20:00) and guests leave when the gates close (kb-05).
+    winter_fact: tuple | None = field(default=None, hash=False, compare=False)
     old_doc_id: str | None = None  # "updated" only: the superseded document
     superseded_fact: str | None = None  # "updated" only: the old value an answer must NOT give
     funny: bool = False
@@ -183,7 +186,8 @@ RULES = (
           ("bears closing", "A guest wants to see the bears after dinner, what time does that part of the park shut?"),
           ("Closing time - bears", "When do I start clearing people out of the bear trail?"),
           ("bear zone hrs", "Is the bear zone still shutting at six?")),
-         old_doc_id="kb-04", superseded_fact="18:00"),
+         old_doc_id="kb-04", superseded_fact="18:00",
+         winter_fact=("17:00", ("5 pm", "5pm"))),
     Rule("R23", "tickets_visits", "updated", ("kb-12",), "15", ("fifteen",),
          (("School groups", "How many kids does a school need to bring to get the group rate?"),
           ("group discount", "A school is coming with 17 students, do they get the group price?"),
@@ -198,7 +202,8 @@ RULES = (
     Rule("R25", "tickets_visits", "mixed", ("kb-12", "kb-05"), "20:00", ("8 pm", "8pm"),
          (("School group late visit", "A school group arrives at 18:30. Can they still go see the bears?"),
           ("late group", "Group of 16 kids coming at half six in the evening - is the bear area still open for them?"),
-          ("Evening school trip", "School trip starting late, around 18:00. How long will they have at the bears?"))),
+          ("Evening school trip", "School trip starting late, around 18:00. How long will they have at the bears?")),
+         winter_fact=("17:00", ("5 pm", "5pm"))),
     Rule("R26", "safety", "mixed", ("kb-13", "kb-06"), "shade zone", ("shade",),
          (("Night walk penguins", "Night walk tonight after a 38-degree day. Where will the penguins be for the group?"),
           ("penguins on tour", "Can my evening walk group see the penguins in the main pool during the heatwave?"),
@@ -241,8 +246,13 @@ def rules_by_case_type() -> dict[str, list[Rule]]:
     return out
 
 
-def expected_fact(rule: Rule, weekday: int) -> tuple[str, tuple[str, ...]]:
-    """Key fact + accepted variants for a question asked on `weekday` (Mon=0 ... Tue=1)."""
+WINTER_MONTHS = (10, 11, 12, 1, 2, 3)  # gates close at 17:00 (kb-04)
+
+
+def expected_fact(rule: Rule, weekday: int, month: int | None = None) -> tuple[str, tuple[str, ...]]:
+    """Key fact + accepted variants for a question asked on `weekday` (Mon=0 ... Tue=1) in `month`."""
+    if rule.winter_fact and month in WINTER_MONTHS:
+        return rule.winter_fact
     if rule.day_facts:
         return rule.day_facts["tuesday" if weekday == 1 else "other"]
     return rule.key_fact, rule.variants

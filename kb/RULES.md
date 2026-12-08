@@ -10,7 +10,7 @@ A correct answer contains the key fact or a variant. `*` = funny / counter-intui
 | R03 * | feeding | A | hippo-care.md | Tuesday: classical music / other days: Tuesday | classical, Tue | no |
 | R04 * | feeding | A | feeding-rules.md | never in public | not in public, behind the scenes | no |
 | R05 | feeding | updated | memo-giraffe-feeding.md (replaces feeding-rules.md: 14:00) | 15:30 | 3:30 | no |
-| R06 | hours_schedules | updated | memo-bear-area-hours.md (replaces opening-hours.md: 18:00) | 20:00 | 8 pm, 8pm | no |
+| R06 | hours_schedules | updated | memo-bear-area-hours.md (replaces opening-hours.md: 18:00) | Apr-Sep: 20:00 / Oct-Mar: 17:00 (park gates close first) | 8 pm, 8pm, 5 pm, 5pm | no |
 | R07 | hours_schedules | A | opening-hours.md | school holidays | school holiday, holiday | no |
 | R08 * | safety | A | night-walks.md | two keepers | 2 keepers, second keeper | no |
 | R09 * | safety | A | safety-procedures.md | shade zone | shade | no |
@@ -29,7 +29,7 @@ A correct answer contains the key fact or a variant. `*` = funny / counter-intui
 | R22 | animal_care | C | animal-fact-sheets.md | 16:00 | 4 pm, 4pm | no |
 | R23 | tickets_visits | updated | memo-school-groups.md (replaces tickets-and-visits.md: 20) | 15 | fifteen | no |
 | R24 | feeding | mixed | night-walks.md + hippo-care.md | classical music | classical | no |
-| R25 | tickets_visits | mixed | memo-school-groups.md + memo-bear-area-hours.md | 20:00 | 8 pm, 8pm | no |
+| R25 | tickets_visits | mixed | memo-school-groups.md + memo-bear-area-hours.md | Apr-Sep: 20:00 / Oct-Mar: 17:00 (park gates close first) | 8 pm, 8pm, 5 pm, 5pm | no |
 | R26 | safety | mixed | night-walks.md + safety-procedures.md | shade zone | shade | no |
 
 ## Absent animals (not in the zoo: answer must be 'not found' + hand-off)

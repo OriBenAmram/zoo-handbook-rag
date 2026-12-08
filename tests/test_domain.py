@@ -34,6 +34,8 @@ def test_no_fact_leaks_into_questions():
         facts = {(r.key_fact, r.variants)}
         if r.day_facts:
             facts |= set(r.day_facts.values())
+        if r.winter_fact:
+            facts.add(r.winter_fact)
         for subject, body in r.phrasings:
             for fact, variants in facts:
                 assert not contains_fact(f"{subject} {body}", fact, variants), (r.rule_id, body)

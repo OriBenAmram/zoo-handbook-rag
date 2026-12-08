@@ -15,6 +15,6 @@ Q-0013,A,incidents,kb-10,R13,double gates,double gate,,true,
 Q-0014,A,feeding,kb-02,R02,classical music,classical,,false,
 Q-0015,absent,other_unknown,,X03,,,,true,
 Q-0016,A,feeding,kb-02,R02,classical music,classical,,false,
-Q-0017,mixed,tickets_visits,kb-12|kb-05,R25,20:00,8 pm|8pm,,false,
+Q-0017,mixed,tickets_visits,kb-12|kb-05,R25,17:00,5 pm|5pm,,false,
 Q-0412,A,feeding,kb-03,R01,senior keeper,senior staff,,false,duplicated
 Q-0413,,,,,,,,,missing_body+bad_ts
