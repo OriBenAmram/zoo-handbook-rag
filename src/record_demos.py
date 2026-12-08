@@ -52,7 +52,7 @@ def strategy_view(row: dict) -> dict:
         "prompt_matches_recorded_run": bool(prompt) and rebuilt == row["prompt_hash"],
         "raw_output": row["raw_output"], "route": row["route"], "reasons": row["reasons"],
         "category": row["category"], "confidence": row["confidence"], "answer": row["answer"],
-        "cited": row["cited_chunk_ids"], "outcome": row["outcome"],
+        "cited": row["cited_chunk_ids"], "outcome": row["outcome"], "key_fact_match": row["det"]["key_fact_match"],
         "judge_note": row["judge"]["note"] if row["judge"] else None,
         "input_tokens": row["input_tokens"], "output_tokens": row["output_tokens"], "cost_usd": row["cost_usd"],
         "run_id": row["run_id"], "model": row["model"],

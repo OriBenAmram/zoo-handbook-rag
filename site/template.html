@@ -78,7 +78,7 @@ footer { margin-top: 64px; color: var(--ink-2); font-size: .85rem; }
 </head>
 <body>
 <main>
-  <header>
+  <header data-shot="intro">
     <span class="tag">Portfolio project · invented zoo · real pipeline</span>
     <h1>When should a bot answer a staff question, and when should a person?</h1>
     <p class="lead">Zoo staff ask the same questions again and again; a senior guide checks the handbook and answers each one.
@@ -86,7 +86,7 @@ footer { margin-top: 64px; color: var(--ink-2); font-size: .85rem; }
     <p class="sub small" id="meta"></p>
   </header>
 
-  <section>
+  <section data-shot="pipeline">
     <h2>The pipeline</h2>
     <p class="sub">Each question goes through the same steps. Any red flag sends it to a person.</p>
     <div class="card">
@@ -98,7 +98,7 @@ footer { margin-top: 64px; color: var(--ink-2); font-size: .85rem; }
     </div>
   </section>
 
-  <section>
+  <section data-shot="demo">
     <h2>Try it: three recorded questions</h2>
     <p class="sub">Pick a question and see what each chunking strategy retrieved, the exact prompt, the model's answer and the
       validation result. These are <strong>recorded outputs from the actual run</strong>, so the page works with no key.</p>
@@ -107,7 +107,7 @@ footer { margin-top: 64px; color: var(--ink-2); font-size: .85rem; }
     <div id="live" hidden style="margin-top:22px"></div>
   </section>
 
-  <section>
+  <section data-shot="kpis">
     <h2>Did it meet the targets?</h2>
     <p class="sub">The owner's KPIs (from <code>docs/kpis.md</code>), measured on all 402 clean questions at the operating threshold 0.70.
       Blue = fixed-size chunks, orange = parent-child.</p>
@@ -115,7 +115,7 @@ footer { margin-top: 64px; color: var(--ink-2); font-size: .85rem; }
     <p class="small muted" id="acceptance" style="margin-top:10px"></p>
   </section>
 
-  <section>
+  <section data-shot="trend">
     <h2>Daily trend: automatic handling</h2>
     <p class="sub">Share of answerable questions that were answered automatically, per day (November 2026). Dashed line = 60% target.</p>
     <div class="card">
@@ -126,7 +126,7 @@ footer { margin-top: 64px; color: var(--ink-2); font-size: .85rem; }
     </div>
   </section>
 
-  <section>
+  <section data-shot="chunking">
     <h2>Chunking: found is not the same as correct</h2>
     <p class="sub">Per question type: how often the right document was retrieved, and how often the answer was actually right.
       Read the two charts side by side; a big gap means "found, but the key fact got cut off or lost".</p>
@@ -143,30 +143,30 @@ footer { margin-top: 64px; color: var(--ink-2); font-size: .85rem; }
       (the piece vs the whole section). These numbers compare two pipelines; they do not prove that returning the parent, on its own, causes the difference.</p></div>
   </section>
 
-  <section>
+  <section data-shot="grounding">
     <h2>Is the answer from the handbook, or from the model's head?</h2>
     <p class="sub">The grounding test: one real question per handbook rule, asked three ways.</p>
     <div class="grid g3" id="grounding"></div>
   </section>
 
-  <section>
+  <section data-shot="rules">
     <h2>Where it fails</h2>
     <p class="sub">Questions come from templates, so errors cluster by rule. Wrong automatic answers at threshold 0.70, worst rules first.</p>
     <div class="card" id="rules"></div>
   </section>
 
-  <section>
+  <section data-shot="sweep">
     <h2>Choosing the confidence threshold</h2>
     <p class="sub" id="sweep-sub"></p>
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr))" id="sweep"></div>
   </section>
 
-  <section>
+  <section data-shot="v2">
     <h2>One fix attempt (v2)</h2>
     <div class="card" id="v2"></div>
   </section>
 
-  <section>
+  <section data-shot="decisions">
     <h2>Decisions and limits</h2>
     <div class="grid g2">
       <div class="card"><h3>Decisions</h3><ul class="small" style="margin:0;padding-left:18px" id="decisions"></ul></div>
@@ -232,7 +232,8 @@ function verdict(v) {
       <span class="small muted">${v.category ?? 'no model call'}${v.confidence != null ? ' · confidence ' + v.confidence : ''}</span></div>
     <p style="margin:8px 0">${esc(v.answer)}</p>
     <div class="small muted">Validation: ${v.reasons && v.reasons.length ? esc(v.reasons.join(', ')) : 'all checks passed'}${v.cited && v.cited.length ? ' · cites ' + v.cited.map(esc).join(', ') : ''}</div>
-    ${v.outcome ? `<div class="small" style="margin-top:6px">Evaluation: ${status(right, label, label)}</div>` : ''}</div>`;
+    ${v.outcome ? `<div class="small" style="margin-top:6px">Evaluation: ${status(right, label, label)}</div>` : ''}
+    ${v.outcome === 'answered_wrong' && v.key_fact_match ? `<div class="small muted" style="margin-top:4px">Note: the simple string check finds the expected fact in this answer, but the LLM judge marks it wrong. The judge is strict on these winter bear questions; results.md reports accuracy both ways.</div>` : ''}</div>`;
 }
 function renderDemo(d, live = false) {
   const head = `<div class="card" style="margin-bottom:14px"><div class="small muted">${live ? 'Live answer' : 'Recorded question ' + esc(d.id)} · asked ${esc(String(d.ts).slice(0, 16).replace('T', ' '))} (a ${new Date(d.ts).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })})</div>
@@ -401,6 +402,10 @@ el('decisions').innerHTML = [
   'Newer documents win: each source carries its effective date, and an older document is marked “superseded”.',
   'Every paid call is cached and capped; the whole project so far cost $' + D.costs.total_usd.toFixed(2) + '.'
 ].map(x => `<li>${x}</li>`).join('');
+// ?only=<section> shows one section (used by site/screenshots.py)
+const only = new URLSearchParams(location.search).get('only');
+if (only) { document.querySelectorAll('[data-shot]').forEach(x => { x.hidden = x.dataset.shot !== only; });
+  document.querySelector('main').style.paddingTop = '8px'; document.querySelectorAll('h2').forEach(h => h.style.marginTop = '12px'); el('footer').hidden = true; }
 el('footer').innerHTML = `Built with Python, BigQuery (sandbox), sentence-transformers, ChromaDB and the Claude API. Numbers from <code>site/data.json</code> (generated ${esc(D.generated_at)}).`;
 </script>
 </body>

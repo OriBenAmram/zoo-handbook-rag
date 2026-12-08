@@ -60,6 +60,7 @@
       "kb-01-f1"
      ],
      "outcome": "handed_off_unnecessarily",
+     "key_fact_match": false,
      "judge_note": "The answer never states the expected key fact (Tuesday); the cited excerpts are truncated before the feeding day is given, so the answer defers to posted times instead.",
      "input_tokens": 1907,
      "output_tokens": 462,
@@ -110,6 +111,7 @@
       "kb-02-p2"
      ],
      "outcome": "answered_correct",
+     "key_fact_match": true,
      "judge_note": "The answer gives the key fact that the keeper-led feed is on Tuesday evenings only, and every claim (music through river speakers, hay racks refilled each morning) matches the cited source.",
      "input_tokens": 2225,
      "output_tokens": 137,
@@ -186,6 +188,7 @@
      "answer": "Not found in the handbook.",
      "cited": [],
      "outcome": "handed_off_correctly",
+     "key_fact_match": false,
      "judge_note": null,
      "input_tokens": 1573,
      "output_tokens": 51,
@@ -256,6 +259,7 @@
      "answer": "Not found in the handbook.",
      "cited": [],
      "outcome": "handed_off_correctly",
+     "key_fact_match": false,
      "judge_note": null,
      "input_tokens": 2507,
      "output_tokens": 51,
@@ -323,6 +327,7 @@
       "kb-05-f2"
      ],
      "outcome": "answered_wrong",
+     "key_fact_match": true,
      "judge_note": "The answer concludes the group cannot enter at all, rather than giving the expected key fact of 17:00 as the time they will have at the bears; it does not state a 17:00 bear-viewing end, and its 'cannot enter' conclusion is only partly right since the bear section closes at 20:00 under the memo but guests leave when main gates close at 17:00, so the answer's 'last entry 16:00' and 'cannot enter' framing is inferred from the general hours rule rather than explicitly stated for this group.",
      "input_tokens": 1728,
      "output_tokens": 570,
@@ -374,6 +379,7 @@
       "kb-04-p2"
      ],
      "outcome": "answered_wrong",
+     "key_fact_match": false,
      "judge_note": "The answer gives 20:00 as the current bear section closing time, but the expected key fact is 17:00, and the cited memo's 20:00 change does not match the key; the bot presents the 18:00 superseded value as replaced, so the answer's conclusion is wrong relative to the key.",
      "input_tokens": 2626,
      "output_tokens": 130,
