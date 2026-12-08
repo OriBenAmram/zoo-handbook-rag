@@ -138,7 +138,7 @@ Owner decisions: which 3 questions; style.
 
 ### Phase 9 - README
 Essence: the written story a reader understands in two minutes.
-- [ ] Problem, diagram (mermaid), how to run (including the optional live mode with a key), results with screenshots
+- [x] Problem, diagram (mermaid), how to run (including the optional live mode with a key), results with screenshots
 - [x] KPI table from `docs/kpis.md`, target vs actual
 - [x] Maturity table: levels 1 manual -> 2 scripted -> 3 automated with validation -> 4 monitored with feedback loop; mark where this project is and what level 4 needs
 - [x] DMAIC mapping: Define = Phase 1, Measure = baseline and clean data, Analyze = Phase 6, Improve = RAG + validation, Control = Phase 7 (the owner provides the DMAIC write-up)

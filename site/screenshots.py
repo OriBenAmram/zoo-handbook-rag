@@ -1,6 +1,7 @@
 """Screenshots of the page sections into docs/img/ (headless Chrome or Edge, no network).
 
-Run: python site/screenshots.py      (after python site/build.py)
+Run: python site/screenshots.py          section PNGs (after python site/build.py)
+     python site/screenshots.py --hero   docs/img/hero.gif
 """
 import shutil
 import subprocess
@@ -49,5 +50,30 @@ def main() -> None:
         print(f"wrote {out.relative_to(ROOT)} {Image.open(out).size}")
 
 
+
+def hero(width: int = 860) -> Path:
+    """docs/img/hero.gif: the demo section cycling through the three recorded questions."""
+    frames = []
+    for key in ("hippos", "koalas", "bears"):
+        p = OUT / f"_hero_{key}.png"
+        shoot(f"{(ROOT / 'site' / 'index.html').as_uri()}?only=demo#demo={key}", p)
+        trim(p)
+        im = Image.open(p).convert("RGB")
+        frames.append(im.resize((width, round(im.height * width / im.width)), Image.LANCZOS))
+        p.unlink()
+    h = max(f.height for f in frames)
+    canvas = [Image.new("RGB", (width, h), frames[0].getpixel((2, 2))) for _ in frames]
+    for c, f in zip(canvas, frames):
+        c.paste(f, (0, 0))
+    pal = [c.quantize(colors=128, method=Image.Quantize.MEDIANCUT) for c in canvas]
+    out = OUT / "hero.gif"
+    pal[0].save(out, save_all=True, append_images=pal[1:], duration=3500, loop=0, optimize=True)
+    return out
+
+
 if __name__ == "__main__":
-    main()
+    import sys
+    if "--hero" in sys.argv:
+        print(f"wrote {hero().relative_to(ROOT)}")
+    else:
+        main()
