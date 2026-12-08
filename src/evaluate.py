@@ -280,6 +280,98 @@ def rule_table(rows: list[dict]) -> list[tuple]:
     return [(rid, case, cells) for _, rid, case, cells in sorted(out, key=lambda x: (-x[0], x[1]))]
 
 
+GOLDEN_PATH = Path("docs/golden_set.csv")
+REASON_NAMES = {"low_confidence": "low confidence only", "model_not_found": "the model said not found",
+                "no_source": "no source passed the cutoff", "always_person": "labelled as an incident",
+                "invalid_json": "invalid reply", "cited_not_retrieved": "cited a piece it did not retrieve",
+                "no_citation": "no citation"}
+
+
+def handoff_reasons(rows: list[dict]) -> dict:
+    """Answerable questions (needs_person false) that went to a person, per strategy, by main reason."""
+    out = {}
+    for s in sorted({r["strategy"] for r in rows}):
+        ans = [r for r in rows if r["strategy"] == s and not r["det"]["needs_person"]]
+        off = [r for r in ans if r["route"] == "human_review"]
+        out[s] = {"answerable": len(ans), "handed_off": len(off), "by_reason": Counter(r["outcome_reason"] for r in off),
+                  "right_anyway": sum(bool(r["correct"]) for r in off)}
+    return out
+
+
+def handoff_section(rows: list[dict]) -> list[str]:
+    h = handoff_reasons(rows)
+    reasons = sorted({k for x in h.values() for k in x["by_reason"]}, key=lambda k: -h["fixed"]["by_reason"].get(k, 0))
+    L = ["", "## Answerable questions that went to a person (threshold 0.70)", "",
+         "Questions the handbook can answer (needs_person false) that were handed off anyway, by main reason. "
+         "'Low confidence only' means no other check failed.", "",
+         "| main reason | fixed | parent_child |", "|---|---|---|"]
+    for k in reasons:
+        L.append(f"| {REASON_NAMES.get(k, k)} | {h['fixed']['by_reason'].get(k, 0)} | {h['parent_child']['by_reason'].get(k, 0)} |")
+    L.append(f"| **total handed off** | **{h['fixed']['handed_off']} of {h['fixed']['answerable']}** | "
+             f"**{h['parent_child']['handed_off']} of {h['parent_child']['answerable']}** |")
+    L.append(f"| of which the answer was already correct | {h['fixed']['right_anyway']} | {h['parent_child']['right_anyway']} |")
+    return L
+
+
+def golden_agreement(rows: list[dict]) -> dict | None:
+    """Owner labels (docs/golden_set.csv, parent_child rows) against the evaluation. None if not labelled."""
+    if not GOLDEN_PATH.exists():
+        return None
+    with GOLDEN_PATH.open(encoding="utf-8-sig") as f:
+        labels = [x for x in csv.DictReader(f) if x["owner_correct_yes_no"].strip()]
+    if not labels:
+        return None
+    by = {(r["id"], r["strategy"]): r for r in rows}
+    yes = lambda v: v.strip().lower() == "yes"  # noqa: E731
+    out = {"n": len(labels), "correct_agree": 0, "judged": 0, "judge_agree": 0, "expected_route_agree": 0,
+           "actual_route_agree": 0, "correct_disagree": [], "judge_disagree": [], "route_disagree": [], "per_type": Counter()}
+    for x in labels:
+        r = by[(x["id"], "parent_child")]
+        out["per_type"][r["truth"]["case_type"]] += 1
+        owner_ok, owner_off = yes(x["owner_correct_yes_no"]), yes(x["owner_should_hand_off_yes_no"])
+        # for a question that needs a person, "correct" means it was handed off
+        system_ok = r["outcome"] == "handed_off_correctly" if r["det"]["needs_person"] else bool(r["correct"])
+        if owner_ok == system_ok:
+            out["correct_agree"] += 1
+        else:
+            out["correct_disagree"].append((x["id"], r["truth"]["case_type"], owner_ok, system_ok, x["owner_note"]))
+        if r["judge"]:
+            out["judged"] += 1
+            if owner_ok == r["judge"]["fact_correct"]:
+                out["judge_agree"] += 1
+            else:
+                out["judge_disagree"].append((x["id"], owner_ok, r["judge"]["fact_correct"], r["judge"]["note"]))
+        out["expected_route_agree"] += owner_off == r["det"]["needs_person"]
+        if owner_off == (r["route"] == "human_review"):
+            out["actual_route_agree"] += 1
+        else:
+            out["route_disagree"].append((x["id"], r["truth"]["case_type"], owner_off, r["route"], r["reasons"], x["owner_note"]))
+    return out
+
+
+def golden_section(rows: list[dict]) -> list[str]:
+    g = golden_agreement(rows)
+    if not g:
+        return ["", "## Golden set", "", "Not labelled yet."]
+    L = ["", "## Golden set: owner labels against the evaluation", "",
+         f"{g['n']} parent-child rows, stratified at 5 per question type ({', '.join(f'{k} {v}' for k, v in sorted(g['per_type'].items()))}). "
+         "Labelled with AI assistance against truth.csv, reviewed and confirmed by the owner. "
+         "**Stratified, so it must not be extrapolated to the full set.**", "",
+         f"- Correctness: the evaluation agrees with the owner on {g['correct_agree']}/{g['n']} rows "
+         "(for absent animals, 'correct' means the question was handed off).",
+         f"- LLM judge alone (rows it judged): {g['judge_agree']}/{g['judged']}.",
+         f"- Hand-off: the owner's labels match the answer key's expected route on {g['expected_route_agree']}/{g['n']}, "
+         f"and the system's actual route on {g['actual_route_agree']}/{g['n']}.", "",
+         "Correctness disagreements:", "", "| id | type | owner | evaluation | owner note |", "|---|---|---|---|---|"]
+    for i, c, o, s, note in g["correct_disagree"]:
+        L.append(f"| {i} | {c} | {'correct' if o else 'wrong'} | {'correct' if s else 'wrong'} | {note} |")
+    L += ["", "Hand-off disagreements (the owner says it should be answered, the system handed it off):", "",
+          "| id | type | system route | reasons | owner note |", "|---|---|---|---|---|"]
+    for i, c, o, route, reasons, note in g["route_disagree"]:
+        L.append(f"| {i} | {c} | {route} | {', '.join(reasons)} | {note} |")
+    return L
+
+
 def v2_section(rows: list[dict]) -> list[str]:
     """v1 vs v2 (one bounded post-hoc iteration) if results_v2 exists."""
     from src.iterate_v2 import compare, load_v2
@@ -415,6 +507,8 @@ def write_outputs(rows: list[dict], chosen: dict) -> None:
         k = kpis(nb, lambda r: route_at(r, 0.70))
         L.append(f"- {s} without the two bear rules (R06, R25) at 0.70: auto {k['auto_handling']:.1%}, "
                  f"accuracy {k['accuracy']:.1%}.")
+    L += handoff_section(rows)
+    L += golden_section(rows)
     L += v2_section(rows)
     g = grounding_report(rows)
     L += ["", "## Citations and grounding", "",
@@ -436,10 +530,11 @@ def write_outputs(rows: list[dict], chosen: dict) -> None:
     Path("docs/results.md").write_text("\n".join(L) + "\n", encoding="utf-8")
 
     gs = golden_set(rows)
-    with Path("docs/golden_set.csv").open("w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(gs[0]))
-        w.writeheader()
-        w.writerows(gs)
+    if not GOLDEN_PATH.exists():  # never overwrite the owner's labels
+        with GOLDEN_PATH.open("w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=list(gs[0]))
+            w.writeheader()
+            w.writerows(gs)
 
     from google.cloud import bigquery
 

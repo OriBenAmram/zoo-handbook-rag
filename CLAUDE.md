@@ -114,7 +114,7 @@ Owner decisions: which chunking to keep; the threshold.
 - [x] Grounding test: for each rule in `kb/RULES.md`, run the same questions three ways: (a) with RAG, (b) without retrieval, (c) with the relevant document removed from the index. Expected: (a) states the zoo rule and cites it; (b) gives a generic answer; (c) says "not found" or hands off. Report the share of answers containing the zoo-specific fact
 - [x] Citation check: every cited id was retrieved, and the cited chunk contains the claim (spot-check 20)
 - [x] Updated-rule check: answers follow the newest document
-- [ ] Accuracy vs `truth.csv`, per category; 30-row hand-labeled golden set by the owner
+- [x] Accuracy vs `truth.csv`, per category; 30-row hand-labeled golden set by the owner
 - [x] Threshold sweep: auto-rate vs accuracy; choose and justify
 - [x] Fill `docs/showcase.md` and `docs/prompt-notes.md` (prompts that worked or failed)
 

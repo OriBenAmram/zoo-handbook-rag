@@ -89,6 +89,20 @@ Finding the right document is not the same as answering correctly. Fixed-size re
 
 ![Chunking comparison from the page](docs/img/chunking.png)
 
+### Answerable questions that went to a person
+
+The handbook could answer 336 questions per strategy. Fixed-size still handed 156 of them to a person, and parent-child handed off 93. In 57 and 48 of those cases the answer was already correct. The system errs on the side of caution, which is safe but costs automation.
+
+| Main reason for the hand-off | Fixed-size | Parent-child |
+|---|---|---|
+| Low confidence, with no other check failing | 72 | 49 |
+| The model said "not found" | 36 | 29 |
+| No piece passed the similarity cutoff | 26 | 12 |
+| The model labelled the question as an incident | 22 | 3 |
+| Total handed off | 156 of 336 | 93 of 336 |
+
+Together, "not found" and "no piece passed the cutoff" cover 62 answerable questions for fixed-size and 41 for parent-child.
+
 ### The threshold
 
 The operating point is 0.70. I swept the threshold from 0.50 to 0.90. No threshold meets both the automation target and the accuracy target, for either strategy. For parent-child, accuracy moves only from 83.5% at 0.50 to 91.0% at 0.90. Automatic handling drops from 84.8% to 39.6% over the same range. The wrong answers come with high confidence, so a higher threshold mostly removes correct ones.
@@ -132,7 +146,9 @@ v2 used 36% more input tokens on these rows and cost $0.05 in total. The model n
 
 ### Judge, golden set and acceptance checks
 
-An LLM judge (Claude Haiku 5.5) decided whether each answer states the right fact. It agrees with a plain text match of the expected fact on 95.2% of the 544 judged rows. A 30-row golden set for hand labelling is in [docs/golden_set.csv](docs/golden_set.csv). Its labels are not in yet, so no golden-set agreement number is reported.
+An LLM judge (Claude Haiku 5.5) decided whether each answer states the right fact. It agrees with a plain text match of the expected fact on 95.2% of the 544 judged rows.
+
+The golden set in [docs/golden_set.csv](docs/golden_set.csv) has 30 parent-child rows, labelled with AI assistance and confirmed by me. The evaluation agrees with my correctness labels on 29 of 30 rows. The LLM judge alone agrees on 18 of the 19 rows it judged. The one disagreement is Q-0224, where the judge was stricter than me. My hand-off labels match the answer key on 30 of 30. They match the system's actual route on 23 of 30, and all 7 misses are unnecessary hand-offs. The set is stratified at 5 rows per question type, so these numbers must not be extrapolated to the full set.
 
 Acceptance check A1 says every automatic answer must contain the zoo-specific fact. It fails, because 70 of 423 automatic answers miss it. Check A2 says a rerun must not create duplicate rows. It passes.
 
@@ -211,7 +227,7 @@ pytest -m acceptance                      # A1 currently fails, A2 passes
 ## Honest limits and production
 
 - **Synthetic data.** The zoo, its 15 documents and the 402 questions are invented. Questions come from templates, so errors cluster by rule. The numbers show the mechanism, not real-world performance.
-- **Small golden set.** The plan is 30 rows labelled with AI assistance and confirmed by me. The labels are not in yet, so the judge has not been checked against a person.
+- **Small golden set.** Only 30 rows, labelled with AI assistance and confirmed by me. It is stratified at 5 per question type, so its agreement numbers do not carry over to the full set.
 - **The judge comes from the same model family.** Claude Haiku 5.5 judged answers written by Claude Haiku 5.5. It is strict on the winter bear questions. Scoring those rows by a text match instead raises fixed-size accuracy from 85.6% to 92.2%.
 - **Small embedding model.** all-MiniLM-L6-v2 is small and fast. A larger model might rank sections differently.
 - **Two variables at once.** The strategies differ in piece size and in what the model reads. The comparison is between two pipelines, not one cause.

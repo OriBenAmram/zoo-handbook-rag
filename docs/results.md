@@ -128,6 +128,45 @@ Computed after seeing which rules fail; it explains the gap and must not be quot
 - fixed without the two bear rules (R06, R25) at 0.70: auto 49.0%, accuracy 96.6%.
 - parent_child without the two bear rules (R06, R25) at 0.70: auto 68.6%, accuracy 98.0%.
 
+## Answerable questions that went to a person (threshold 0.70)
+
+Questions the handbook can answer (needs_person false) that were handed off anyway, by main reason. 'Low confidence only' means no other check failed.
+
+| main reason | fixed | parent_child |
+|---|---|---|
+| low confidence only | 72 | 49 |
+| the model said not found | 36 | 29 |
+| no source passed the cutoff | 26 | 12 |
+| labelled as an incident | 22 | 3 |
+| **total handed off** | **156 of 336** | **93 of 336** |
+| of which the answer was already correct | 57 | 48 |
+
+## Golden set: owner labels against the evaluation
+
+30 parent-child rows, stratified at 5 per question type (A 5, B 5, C 5, absent 5, mixed 5, updated 5). Labelled with AI assistance against truth.csv, reviewed and confirmed by the owner. **Stratified, so it must not be extrapolated to the full set.**
+
+- Correctness: the evaluation agrees with the owner on 29/30 rows (for absent animals, 'correct' means the question was handed off).
+- LLM judge alone (rows it judged): 18/19.
+- Hand-off: the owner's labels match the answer key's expected route on 30/30, and the system's actual route on 23/30.
+
+Correctness disagreements:
+
+| id | type | owner | evaluation | owner note |
+|---|---|---|---|---|
+| Q-0224 | A | correct | wrong | truth key weekends present |
+
+Hand-off disagreements (the owner says it should be answered, the system handed it off):
+
+| id | type | system route | reasons | owner note |
+|---|---|---|---|---|
+| Q-0282 | A | human_review | low_confidence | has shade zone; hedge from October logbook caused an unneeded hand-off (needs_person=false) |
+| Q-0258 | B | human_review | model_not_found, low_confidence | answerable (R17 rock music) but system said not found |
+| Q-0061 | B | human_review | always_person | truth key 4417 present; handed off though needs_person=false |
+| Q-0053 | B | human_review | model_not_found, low_confidence | answerable (R17 rock music) but system said not found |
+| Q-0327 | C | human_review | no_source | answerable (R18 11:00) but system said not found |
+| Q-0265 | mixed | human_review | model_not_found, low_confidence | answerable (R26 shade zone) but system said not found |
+| Q-0394 | mixed | human_review | model_not_found, low_confidence | answerable (R24 classical music) but system said not found |
+
 ## One improvement iteration: v2 = parent-child + neighbouring sections (post-hoc)
 
 > **Disclosure:** this change was designed *after* seeing the v1 errors, and is measured on the rows it was designed for (the 40 parent-child bear rows) plus a stratified regression sample of 40 other parent-child rows. The v2 numbers are not clean held-out numbers. **v1 remains the reported result.**
