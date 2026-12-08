@@ -1,205 +1,227 @@
-# Zoo Handbook RAG
+# Zoo Handbook RAG: staff questions answered with sources, or handed to a person
 
-**When should a bot answer a staff question, and when should a person?** A small end-to-end RAG pipeline over an invented zoo staff handbook: staff questions → clean → BigQuery → retrieval → Claude → validation (unsure goes to a person) → KPIs → an interactive page.
+Zoo staff ask a question in plain words. The system finds the right handbook page, answers with citations, and sends anything uncertain to a human.
+Built with Python, SQL on BigQuery, vector search and the Claude API, and measured on 402 questions.
 
-![The page: three recorded questions, two chunking strategies side by side](docs/hero.gif)
+<img src="docs/hero.gif" width="100%" alt="Recorded output from the real run">
 
-<!-- OWNER TEXT: Intro. Paste the owner's intro section here. -->
-> *Intro: owner's text to be merged here.*
+*Recorded output from the real run. No key needed.*
 
-The zoo is invented on purpose: the content does not matter, the mechanism does. Its rules are chosen so a model cannot guess them (lemurs get fruit only on Tuesdays and only from a senior keeper; hippos are fed on Tuesday evenings only, with classical music playing), so any answer that contains one came from the handbook.
+## Contents
 
-## How it works
+- [Intro](#intro)
+- [What is RAG](#what-is-rag)
+- [The chunking experiment](#the-chunking-experiment)
+- [Results](#results)
+- [Run it yourself](#run-it-yourself)
+- [How I built it](#how-i-built-it)
+- [Honest limits and production](#honest-limits-and-production)
 
-```mermaid
-flowchart LR
-    A[Staff form JSON<br/>~5% broken rows] --> B[Parse & validate<br/>Python]
-    B -->|bad rows| Q[(quarantine)]
-    B --> C[(BigQuery<br/>clean_questions)]
-    C --> R[Retrieve<br/>ChromaDB, top-3, cutoff 0.40]
-    R -->|nothing passes| H
-    R --> P[Prompt<br/>sources + effective dates + question date]
-    P --> M[Claude Haiku 5.5<br/>JSON: category, confidence, answer, citations]
-    M --> V{Validate}
-    V -->|all checks pass| AN[(answered)]
-    V -->|low confidence, invalid,<br/>cited id not retrieved,<br/>not found, incident| H[(human_review)]
-    AN --> K[KPI views, alerts,<br/>acceptance checks]
-    H --> K
-    K --> S[site/data.json → page]
-```
+## Intro
 
-A question goes to a person when **any** of these holds: no chunk passes the similarity cutoff, the model's confidence is below the threshold, validation fails (invalid JSON, category not allowed, a cited chunk that was not retrieved, no citation), the model says "not found", or the category always needs a person (incidents and injuries).
+I built this project to get hands-on with RAG, SQL and BigQuery. I also worked in DMAIC terms (Define, Measure, Analyze, Improve, Control). I left the formal write-up out of this README, but the method shaped the work, especially the RAG part.
 
-<!-- OWNER TEXT: RAG section. Paste the owner's RAG explanation here. -->
-> *RAG: owner's text to be merged here.*
+I started from a concrete problem: zoo staff who need an answer wait for a person to check a long handbook. That is slow, and the quality depends on who checks. I set out to replace that wait with AI. The AI must stay safe, so it answers only when it is sure, cites its source, and hands everything else to a person.
 
-<!-- OWNER TEXT: Chunking section. Paste the owner's chunking explanation here. -->
-> *Chunking: owner's text to be merged here.*
+I decided the non-trivial part is chunking, meaning how the handbook is cut into searchable pieces. The handbook is written so that cutting matters. Some rules sit in exceptions that a careless cut separates from their rule, and some rules were updated by a newer memo. The project therefore runs the same 402 questions through two chunking strategies and compares them, per question type.
+
+The zoo is invented on purpose. Its rules are ones a model cannot guess. Lemurs get fruit only on Tuesdays, and only from a senior keeper. Hippos are fed on Tuesday evenings only, with classical music playing. When an answer contains such a rule, it came from the handbook.
+
+## What is RAG
+
+RAG means retrieval-augmented generation. A language model on its own answers from what it learned in training. With RAG, the system first finds the relevant pages in your own documents. It then hands those pages to the model, together with the question. The model answers from those pages and says which ones it used. This project runs RAG in four stages.
+
+1. **Indexing.** The 15 handbook documents are cut into pieces. Each piece becomes a list of 384 numbers, called a vector, that captures its meaning. The vectors are stored in a local vector database (ChromaDB).
+2. **Retrieval.** The question becomes a vector in the same way. The system takes the 3 closest pieces and drops any piece with a similarity below 0.40. If no piece is left, the question goes straight to a person and the model is never called.
+3. **Augmentation.** The kept pieces go into the prompt, each with its id and effective date. When an old document and a newer memo disagree, the newest effective date wins. The prompt also carries the date the question was asked, because some rules depend on the weekday.
+4. **Generation and validation.** Claude Haiku 5.5 returns JSON with a category, a confidence, an answer and the ids of the pieces it cited. Code then checks the reply. It must be valid, cite only pieces that were retrieved, reach the confidence threshold, and not be an incident. Any failure sends the question to a person.
+
+A similarity score only says how close two texts are. It is not the chance that an answer is right. It also means something only when compared with other scores from the same embedding model.
+
+## The chunking experiment
+
+**Fixed-size**
+- Search unit: about 150 words, with 30 words of overlap between neighbouring pieces.
+- What the model reads: the same 150-word pieces that were found.
+- Risk: a cut can separate a rule from its exception, so the model sees only half of it.
+
+**Parent-child**
+- Search unit: small pieces of about 60 words, cut at sentence ends.
+- What the model reads: the whole parent section the small piece belongs to. A document without headings uses a 600-word window around the piece instead.
+- Risk: a fact that sits in a different section never reaches the model, and the prompts are longer.
+
+The two strategies differ in more than one variable, so the result compares two pipelines and not single causes.
 
 ## Results
 
-All numbers are from real runs on 402 clean questions (420 raw lines, 13 quarantined, 5 duplicates dropped), each answered with both chunking strategies by `claude-haiku-5-5`. The full tables are in [docs/results.md](docs/results.md) and on the page (`site/index.html`).
+Parent-child answers more questions automatically, 72.3% against 53.6% for fixed-size. Neither strategy reaches the 95% accuracy target. No question about an animal the zoo does not have was ever answered, and each question costs about $0.0003.
 
-### KPIs: target vs actual (operating threshold 0.70)
+All numbers come from real runs on 402 clean questions, each answered with both strategies. Full tables are in [docs/results.md](docs/results.md).
 
-KPIs and targets are the owner's, from [docs/kpis.md](docs/kpis.md). Computed by the SQL views in [sql/kpi_views.sql](sql/kpi_views.sql).
+### KPIs at the operating threshold 0.70
+
+The KPIs and targets come from my own definition in [docs/kpis.md](docs/kpis.md). The SQL views in [sql/kpi_views.sql](sql/kpi_views.sql) compute them.
 
 | KPI | Target | Fixed-size | Parent-child |
 |---|---|---|---|
-| Automatic handling (answerable questions answered automatically) | ≥ 60% | 53.6% ✗ | **72.3% ✓** |
-| Accuracy (automatic answers that are correct) | ≥ 95% | 85.6% ✗ | 81.9% ✗ |
-| Wrong answers (questions with no handbook answer that were answered) | ≤ 5% | **0.0% ✓** | **0.0% ✓** |
-| (second reading: wrong among answered = 1 − accuracy) | ≤ 5% | 14.4% ✗ | 18.1% ✗ |
-| Cost per question | ≤ $0.01 | **$0.0003 ✓** | **$0.0003 ✓** |
+| Automatic handling (answerable questions answered automatically) | at least 60% | 53.6% (fail) | 72.3% (pass) |
+| Accuracy (automatic answers that are correct) | at least 95% | 85.6% (fail) | 81.9% (fail) |
+| Wrong answers (questions with no handbook answer that were answered) | at most 5% | 0.0% (pass) | 0.0% (pass) |
+| Wrong among answered (second reading of the same KPI) | at most 5% | 14.4% (fail) | 18.1% (fail) |
+| Cost per question | at most $0.01 | $0.0003 (pass) | $0.0003 (pass) |
 
-Acceptance checks (pass/fail, `pytest -m acceptance`): **A1** "the answer contains the zoo-specific fact" **fails**: 70 of 423 automatic answers miss it. **A2** "a rerun creates no duplicate rows" **passes**.
+![KPI tiles from the page](docs/img/kpis.png)
 
-**What still misses a target:** accuracy (both strategies), automatic handling for fixed-size, and acceptance check A1. Two templated rules cause 61 of the 70 wrong answers (see below).
+### Coverage per question type
 
-![KPI tiles](docs/img/kpis.png)
+Answered automatically, out of the questions the handbook can answer. The number in brackets is how many of those answers were correct.
+
+| Question type | Fixed-size | Parent-child |
+|---|---|---|
+| A, rule with a far exception | 39 of 74 (34 correct) | 59 of 74 (55 correct) |
+| B, fact buried in a long logbook | 17 of 60 (17 correct) | 27 of 60 (27 correct) |
+| C, many short fact sheets | 50 of 82 (50 correct) | 71 of 82 (71 correct) |
+| Updated rule, old document against a newer memo | 57 of 60 (42 correct) | 60 of 60 (39 correct) |
+| Mixed, needs two documents | 17 of 60 (11 correct) | 26 of 60 (7 correct) |
+| Absent animal, must go to a person | 0 of 40 answered | 0 of 40 answered |
+
+Finding the right document is not the same as answering correctly. Fixed-size retrieved the right document for 70 of 74 type A questions but got only 37 right. Parent-child got 68 right. On the logbook without headings, fixed-size was better, with 49 correct against 36.
+
+![Chunking comparison from the page](docs/img/chunking.png)
 
 ### The threshold
 
-The operating point is **0.70**. Across the full sweep 0.50-0.90, **no threshold meets both the 60% automation and the 95% accuracy target, for either strategy.** The wrong answers are confident (0.80-0.90), so raising the threshold mostly throws away correct answers. A selection rule fixed in advance (choose on one half of the questions, split by id hash, and report on the other half) produced **0.90**. It is shown as what the rule produced and **not adopted**, because it hands off most answerable questions and still misses 95% for parent-child (test half: fixed 25.9% auto / 97.8% accuracy, parent-child 39.1% / 91.2%).
+The operating point is 0.70. I swept the threshold from 0.50 to 0.90. No threshold meets both the automation target and the accuracy target, for either strategy. For parent-child, accuracy moves only from 83.5% at 0.50 to 91.0% at 0.90. Automatic handling drops from 84.8% to 39.6% over the same range. The wrong answers come with high confidence, so a higher threshold mostly removes correct ones.
 
-> *Post-hoc diagnostic, not a result:* computed after seeing which rules fail. Leaving out the two bear rules, parent-child at 0.70 would reach 68.6% automatic handling and 98.0% accuracy. This shows where the gap is, not how good the system is.
+A selection rule was fixed in advance. It picks the threshold on one half of the questions and reports it on the other half. It produced 0.90. That is shown as what the rule produced and is not adopted. On the test half at 0.90, fixed-size answers 25.9% automatically at 97.8% accuracy. Parent-child answers 39.1% at 91.2% accuracy.
 
-![Threshold sweep](docs/img/sweep.png)
+### Grounding test
 
-### Chunking: found is not the same as correct
+Each of the 26 handbook rules got one real question, asked three ways.
 
-| Question type | Fixed-size: right doc retrieved / answer correct | Parent-child: right doc retrieved / answer correct |
+| Setup | Answer contains the zoo rule | Sent to a person |
 |---|---|---|
-| A: rule with a far exception | 70 / **37** of 74 | 74 / **68** of 74 |
-| B: fact buried in a long logbook (no headings) | 55 / **49** of 60 | 46 / **36** of 60 |
-| C: many short fact sheets | 52 / **52** of 82 | 75 / **75** of 82 |
-| updated: old document vs newer memo | 60 / 45 of 60 | 60 / 39 of 60 |
-| mixed: needs two documents | 60 / 28 of 60 | 59 / 29 of 60 |
+| With the handbook (RAG) | 21 of 26 | 11 of 26 |
+| No retrieval, the model alone | 1 of 26 (a loose word match) | 0 of 26 |
+| Relevant document removed | 0 of 26 | 26 of 26 |
 
-Parent-child wins where the exception sits at the end of a section (A) and on short entries (C). Fixed-size wins on the long logbook without headings (B). On mixed questions both strategies retrieve the right documents but often fail to combine them. **Caveat:** the two strategies differ in two variables (the size of the searched pieces and what the model reads), so this compares two pipelines, not "returning the parent" on its own.
+### The bear-hours finding
 
-![Chunking comparison](docs/img/chunking.png)
+Two rules about the bear area cause 61 of the 70 wrong answers. A memo moves the bear closing time to 20:00. The same memo says guests leave when the main gates close, and gates close at 17:00 from October to March. All questions are from November, so the right answer is 17:00. The gate time sits in a different section of the opening-hours document. Parent-child returns whole sections, so the model never saw it. It answered 20:00 in all 40 cases, with high confidence. My first answer key also said 20:00. The LLM judge disagreed with it, and the model turned out to be right.
 
-### Grounding: from the handbook, or from the model's head?
+I tried one fix, which I call v2. Parent-child also returns the sections just before and after each retrieved section. Taking the top 5 pieces instead of 3 was tried first and rejected. It brought the gate hours in for only 5 of 40 bear questions. Neighbouring sections did it for all 40.
 
-One real question per handbook rule (26 rules), asked three ways:
+| Rows (parent-child) | v1 answered wrong | v2 answered wrong | v1 answered correct | v2 answered correct |
+|---|---|---|---|---|
+| 40 bear questions | 40 | 25 | 0 | 8 |
+| 40-row sample of all other types | 0 | 1 | 19 | 19 |
 
-| | Answer contains the zoo-specific rule | Handed to a person |
+v2 used 36% more input tokens on these rows and cost $0.05 in total. The model now sees the gate hours but often still leads with 20:00. The gap is not fixed, so v1 is the reported result. v2 was designed after seeing the errors, so its numbers are not held out.
+
+### Errors by rule
+
+| Rule | Fixed-size wrong | Parent-child wrong |
 |---|---|---|
-| With RAG | 21 / 26 | 11 / 26 (incidents and low confidence) |
-| No retrieval | 1 / 26 (a loose word match) | 0 / 26 |
-| Relevant document removed | 0 / 26 | 26 / 26 |
+| R06 bear area closing time | 15 | 21 |
+| R25 school group late visit to the bears | 6 | 19 |
+| R10 staff guest passes not valid on weekends | 3 | 2 |
+| R07 reptile house in school holidays | 2 | 0 |
+| R01 lemur fruit only from a senior keeper | 0 | 1 |
+| R03 hippos fed only on Tuesday evenings | 0 | 1 |
+| All other rules | 0 | 0 |
 
-Questions about animals the zoo does not have ("where do the koalas sleep?"): **0 of 80 answered**. The similarity cutoff stopped only 8-12% of them; the prompt rule "answer not found, even if you know the answer" stopped the rest.
+### Judge, golden set and acceptance checks
 
-### Where it fails, and one fix attempt
+An LLM judge (Claude Haiku 5.5) decided whether each answer states the right fact. It agrees with a plain text match of the expected fact on 95.2% of the 544 judged rows. A 30-row golden set for hand labelling is in [docs/golden_set.csv](docs/golden_set.csv). Its labels are not in yet, so no golden-set agreement number is reported.
 
-Errors cluster by rule because questions come from templates. The two bear-hours rules cause 61 of the 70 wrong answers. The bear memo says the bear section closes at 20:00, *but* guests leave when the main gates close, and gates close at 17:00 from October to March. The gate time sits in a different section of the opening-hours document, and whole-section parents cannot connect the two sections. Parent-child answered "20:00" all 40 times, confidently. (Twist: my own answer key said 20:00 at first. The LLM judge's disagreements exposed it, and the model was right.)
+Acceptance check A1 says every automatic answer must contain the zoo-specific fact. It fails, because 70 of 423 automatic answers miss it. Check A2 says a rerun must not create duplicate rows. It passes.
 
-**One bounded fix (v2, post-hoc):** also return the sections just before and after each retrieved section. Top-5 was tried first and rejected: it brought the gate hours into the sources for only 5/40 bear questions, while neighbouring sections did it 40/40. On the 40 bear rows, v2 cut wrong answers from 40 to 25 (correct 0 → 8). A 40-row regression sample was unchanged (19 → 19 correct, 0 → 1 wrong). v2 cost $0.05 and used 36% more input tokens on the same rows. Retrieval gap closed, reasoning gap still open: the model sees 17:00 but often still leads with 20:00. **Not fixed, so v1 stays the reported result.** These v2 numbers were measured on the rows the fix was designed for, so they are not held-out.
+### Cost
+
+The whole project cost $0.44 in API calls. Generation cost $0.23 for 757 calls. The judge cost $0.15, the grounding test $0.01 and the v2 attempt $0.05.
 
 ### Interesting things
 
-<!-- OWNER TEXT: Interesting things. The owner supplies the text for each bullet; the measured result is already filled in. -->
-- **How cosine similarity works.** *(owner text)* Measured: embeddings are unit vectors, so cosine = dot product; top-1 scores ranged 0.27-0.82.
-- **A similarity score has no absolute meaning.** *(owner text)* Measured: "koala" questions score a median 0.47-0.48, the same as real logbook and fact-sheet questions.
-- **Top-k vs cutoff.** *(owner text)* Measured: top-3 always returns three chunks; the 0.40 cutoff stopped only 8-12% of absent-animal questions.
-- **The grounding test.** *(owner text)* Measured: zoo fact in 21/26 answers with RAG, 1/26 without retrieval, 0/26 with the document removed.
-- **Chunking depends on document structure.** *(owner text)* Measured: parent-child 68 vs 37 correct on type A; fixed-size 49 vs 36 on the logbook (type B).
-- **Found is not the same as correct.** *(owner text)* Measured: fixed-size retrieved the right document for 70/74 type-A questions but answered 37 correctly; mixed questions: 60/60 retrieved, 28 correct.
+- **How cosine similarity works.** Each text becomes a vector of 384 numbers with length 1. The similarity of two texts is then their dot product. Top-1 scores ranged from 0.27 to 0.82.
+- **A similarity score has no absolute meaning.** Questions about koalas, which the zoo does not have, scored a median of 0.47 to 0.48. Real logbook and fact-sheet questions scored about the same.
+- **Top-k against cutoff.** Top 3 always returns three pieces, even for nonsense. The 0.40 cutoff stopped only 8% to 12% of the absent-animal questions. A prompt rule stopped the rest, and none of 80 was answered.
+- **The grounding test.** The zoo rule appeared in 21 of 26 answers with the handbook. It appeared in 1 of 26 without it, and in 0 of 26 with the document removed.
+- **Chunking depends on document structure.** Parent-child won on rules with a far exception, 68 against 37 correct. Fixed-size won on the long logbook without headings, 49 against 36.
+- **Found is not the same as correct.** On mixed questions both strategies retrieved the right documents almost every time. Only 28 and 29 of 60 answers were correct.
 
 ## Run it yourself
 
-Requirements: Python 3.11+, a Google Cloud project with the BigQuery sandbox (free), `gcloud` installed, and, only for the paid steps, an Anthropic API key. Windows commands shown; on macOS/Linux use `source .venv/bin/activate` and `cp`.
+You need Python 3.11 or later, a Google Cloud project with the free BigQuery sandbox, and the gcloud tool. An Anthropic API key is needed only for the paid steps. The commands below are for Windows PowerShell.
 
 ```powershell
 git clone https://github.com/OriBenAmram/zoo-handbook-rag; cd zoo-handbook-rag
 python -m venv .venv; .venv\Scripts\activate; pip install -r requirements.txt
-copy .env.example .env          # fill GCP_PROJECT_ID, BQ_DATASET, BQ_LOCATION; ANTHROPIC_API_KEY only for paid steps
+copy .env.example .env      # fill GCP_PROJECT_ID, BQ_DATASET, BQ_LOCATION (ANTHROPIC_API_KEY only for paid steps)
 gcloud auth application-default login
-
-python -m src.generate_questions --n 400 --seed 42   # questions + answer key (same seed = same files)
-python -m src.ingest                                 # raw -> staging -> quarantine -> clean (BigQuery, free)
-python -m src.index                                  # chunk, embed, two ChromaDB collections (local, free)
-python -m src.rag_demo --examples                    # see retrieval and the exact prompts (free)
-
-python -m src.answer --dry-run                       # calls needed + cost estimate (free)
-python -m src.answer --all                           # PAID ~ $0.23, capped at $1, cached
-python -m src.evaluate --judge                       # PAID ~ $0.15, capped at $0.35, cached
-python -m src.grounding --run                        # PAID ~ $0.01, capped at $0.10
-python -m src.iterate_v2 --run                       # optional PAID ~ $0.05 (the v2 attempt)
-python -m src.evaluate --report --write              # tables -> docs/results.md, BigQuery eval_rows (free)
-
-python -m src.kpis                                   # KPI views, target vs actual, alerts (free)
-python -m src.export_site; python -m src.record_demos; python site/build.py   # the page
-start site\index.html                                # static page: works with no key
-
-pytest -q                    # unit tests, no key, no cost (a keyword mock stands in for the model)
-pytest -m bq                 # SQL views vs Python, rerun idempotency (BigQuery, free)
-pytest -m acceptance         # the owner's acceptance checks: A1 currently fails, A2 passes
 ```
 
-**Live mode (optional, local only):** with `ANTHROPIC_API_KEY` in `.env`, run `python site/server.py` and open http://127.0.0.1:5000. A box appears where you can type your own question; both strategies answer it (about $0.0006 per question, session cap $0.05). Without a key the box is not rendered and the page shows only the recorded demos.
+These steps need no key and cost nothing.
 
-Every model reply is cached in `data/runs/`, so rerunning never pays twice. A fresh clone has no cache, so the paid steps run again, and model outputs are not fully deterministic (see Reproducibility).
+```powershell
+python -m src.generate_questions --n 400 --seed 42   # questions and answer key
+python -m src.ingest                                 # raw, staging, quarantine, clean tables in BigQuery
+python -m src.index                                  # chunk, embed, two ChromaDB collections
+python -m src.rag_demo --examples                    # retrieval and the exact prompts
+python -m src.answer --dry-run                       # model calls needed and a cost estimate
+pytest -q                                            # unit tests, a keyword mock stands in for the model
+start site\index.html                                # the page, with the recorded demos
+```
+
+These steps call the model. Each one has a hard budget cap and caches every reply, so a rerun never pays twice.
+
+```powershell
+python -m src.answer --all              # about $0.23, cap $1
+python -m src.evaluate --judge          # about $0.15, cap $0.35
+python -m src.grounding --run           # about $0.01, cap $0.10
+python -m src.iterate_v2 --run          # optional v2 attempt, about $0.05
+```
+
+These steps rebuild the results, KPIs and page from what is stored. They need no key.
+
+```powershell
+python -m src.evaluate --report --write   # docs/results.md and the eval_rows table
+python -m src.kpis                        # KPI views, target against actual, alert days
+python -m src.export_site; python -m src.record_demos; python site/build.py
+pytest -m bq                              # SQL views against the Python numbers
+pytest -m acceptance                      # A1 currently fails, A2 passes
+```
+
+**Optional live mode.** Put ANTHROPIC_API_KEY in .env, run `python site/server.py` and open http://127.0.0.1:5000. A box appears where you can type your own question. Both strategies answer it for about $0.0006, with a $0.05 cap per session. Without a key the box is not shown.
 
 ## How I built it
 
-Ten phases, one at a time, each planned, approved, built, run, committed per step and pushed ([CLAUDE.md](CLAUDE.md) is the roadmap and the log). **Total API cost of the whole project: $0.44** (generation $0.23, judge $0.15, grounding $0.01, v2 $0.05).
-
-| Step | Tools | What it does |
+| Phase | What was done | Technologies |
 |---|---|---|
-| Define | Markdown | Problem, KPIs and targets saved verbatim from the owner's DMAIC document ([docs/problem.md](docs/problem.md), [docs/kpis.md](docs/kpis.md)) |
-| Data | Python | 15 handbook documents with three built-in chunking traps; 420 staff-form lines with ~5% mess; a hidden answer key |
-| Ingest | Python, BigQuery load jobs, SQL | Parse in Python, quarantine bad lines with reasons, `WRITE_TRUNCATE` loads + a `QUALIFY` dedupe, so reruns give identical counts |
-| Index | sentence-transformers (all-MiniLM-L6-v2), ChromaDB | Two collections: fixed 150/30 words, and parent-child (~60-word children, whole-section parents, 600-word windows for the logbook) |
-| Retrieve & prompt | ChromaDB, Python | Top-3, cutoff 0.40, child → parent, newer `effective_date` first, question date in the prompt |
-| Generate & validate | Anthropic SDK, structured outputs | Claude Haiku 5.5 at low effort; JSON schema; code checks route to `answered` or `human_review` |
-| Evaluate | Python, LLM judge | Deterministic checks first, a capped Haiku judge for facts, threshold sweep with a tune/test split, grounding test |
-| Control | BigQuery views, pytest | KPI views, daily alerts, acceptance checks as tests, JSON snapshot |
-| Show | HTML/SVG, Flask (optional) | One static page with recorded demos; optional live mode |
+| 0 Setup | Repo, virtual environment, BigQuery dataset, a first query from Python | Python, gcloud, BigQuery sandbox, git |
+| 1 Define | Problem and KPIs saved from my own document, the invented zoo, 420 staff questions with about 5% broken rows, a hidden answer key | Python, Markdown |
+| 2 Ingest and clean | Parse in Python, quarantine bad rows with a reason, load into raw, staging and clean tables, reruns give identical counts | Python, BigQuery load jobs, SQL with QUALIFY |
+| 3 Indexing | 15 handbook documents, two chunkers, 384-number vectors, one collection per strategy | sentence-transformers (all-MiniLM-L6-v2), ChromaDB |
+| 4 Retrieval and prompt | Top 3, cutoff 0.40, child to parent, newest document first, question date in the prompt | ChromaDB, Python |
+| 5 Generation and validation | JSON answers, code checks, routing to answered or human review, cost log, budget cap, reply cache | Anthropic API (Claude Haiku 5.5), structured outputs, BigQuery |
+| 6 Evaluation | Text-match checks, an LLM judge, grounding test, threshold sweep with a tune and test split, one v2 fix attempt | Python, Claude Haiku 5.5 as judge, BigQuery |
+| 7 KPIs | KPI views with target against actual, daily alert rule, acceptance checks as tests, a JSON snapshot | BigQuery SQL views, pytest |
+| 8 Page | One static page with recorded demos, an optional live mode, screenshots and the hero animation | HTML, SVG, JavaScript, Flask, headless Chrome, Pillow |
+| 9 README | This document | Markdown |
 
-### DMAIC mapping
+## Honest limits and production
 
-<!-- OWNER TEXT: DMAIC write-up. The owner provides the DMAIC narrative; the mapping below links it to the code. -->
+- **Synthetic data.** The zoo, its 15 documents and the 402 questions are invented. Questions come from templates, so errors cluster by rule. The numbers show the mechanism, not real-world performance.
+- **Small golden set.** The plan is 30 rows labelled with AI assistance and confirmed by me. The labels are not in yet, so the judge has not been checked against a person.
+- **The judge comes from the same model family.** Claude Haiku 5.5 judged answers written by Claude Haiku 5.5. It is strict on the winter bear questions. Scoring those rows by a text match instead raises fixed-size accuracy from 85.6% to 92.2%.
+- **Small embedding model.** all-MiniLM-L6-v2 is small and fast. A larger model might rank sections differently.
+- **Two variables at once.** The strategies differ in piece size and in what the model reads. The comparison is between two pipelines, not one cause.
+- **v2 was designed after seeing the results.** Its numbers come from the rows it was built for, plus a 40-row sample. They are not held out.
+- **Tuning and reporting.** The threshold rule picked on one half of the questions and reported on the other. Both halves come from the same generator and hold about 200 questions each. The 0.70 numbers use all 402 questions and are descriptive.
+- **Outputs are not fully deterministic.** The same prompt can return a slightly different answer. The reply cache keeps the reported numbers stable.
 
-| DMAIC | In this project |
-|---|---|
-| **Define** | Phase 1: the owner's problem statement, KPIs, targets and baseline (5 minutes per question, all by a person; an assumption) |
-| **Measure** | Baseline + clean data: Phase 2 ingest (quarantine, dedupe, idempotent reruns) and the answer key |
-| **Analyze** | Phase 6: chunking experiment, grounding test, per-rule errors, threshold sweep |
-| **Improve** | RAG + validation (Phases 3-5), plus the bounded v2 retrieval fix |
-| **Control** | Phase 7: KPI views target vs actual, daily alert rule, acceptance tests, the page |
+**In production I would use**
 
-### Maturity
-
-| Level | What it means | Here |
-|---|---|---|
-| 1 Manual | A senior guide answers every question | the baseline |
-| 2 Scripted | A script answers from the handbook | ✓ |
-| 3 Automated with validation | Answers are checked in code; anything doubtful goes to a person; results and KPIs land in a warehouse | **✓ this project** |
-| 4 Monitored with feedback loop | Runs on a schedule; alerts reach an owner; reviewer corrections flow back into the evaluation set and the handbook; drift and cost are tracked over time | partly: alert view and daily KPIs exist. Missing: a scheduler, alert delivery with named owners, a reviewer feedback table that grows the golden set, and re-evaluation on every handbook change |
-
-### In production I would use
-
-- **Dataflow** (or Pub/Sub + Dataflow) for streaming ingest instead of batch load jobs.
-- **BigQuery `VECTOR_SEARCH`** or a managed vector database instead of a local ChromaDB folder.
-- **Spanner or a small graph/API layer** for serving answers and reviewer actions with low latency.
-- **Orchestration and monitoring:** Cloud Composer/Workflows for scheduled runs, Cloud Monitoring alerts on the KPI views, a reviewer UI whose corrections become labelled data.
-- **Per-fact supersession** instead of marking a whole document "superseded", and a retrieval step that can follow references between sections (the bear-hours failure).
-
-## Limitations
-
-- **Synthetic data:** an invented zoo, 402 invented questions from templates, one month (November 2026), and one answer key written by the same person who wrote the handbook. The numbers show the mechanism, not real-world performance. Errors cluster by template rule.
-- **Tuning and reporting data.** The headline KPIs at 0.70 use all 402 questions and are descriptive. The threshold rule was run on one half (split by id hash) and reported on the other; both halves come from the same generator (about 200 questions each), so even the test half is not truly independent.
-- **The judge is the same model family** as the generator (Claude Haiku 5.5 judging Claude Haiku 5.5). It agrees with a plain key-fact match on 95% of judged rows and is stricter where they disagree; on the winter bear questions it is stricter than it should be (fixed-size accuracy is 85.6% by the judge, 92.2% if those rows are scored by "contains 17:00"). A 30-row hand-labelled golden set ([docs/golden_set.csv](docs/golden_set.csv)) is still waiting for labels.
-- **Two variables change between the chunking strategies**, so the chunking comparison is between pipelines, not a controlled test of one knob.
-- **The v2 fix was designed after seeing the v1 errors** and measured on the rows it targets plus a 40-row regression sample; its numbers are not held-out.
-- **Small embedding model** (all-MiniLM-L6-v2, 384 dimensions) and a small, cheap generator; a larger model might reason through the winter clause.
-
-## Reproducibility
-
-- **Model outputs are not fully deterministic.** The same prompt sent twice can return a slightly different answer or confidence, so a fresh rerun may move the numbers a little.
-- Every model reply is cached (`data/runs/results.jsonl`, keyed by question, strategy, prompt hash and model; the judge cache also keys on the expected fact). A rerun reuses it and makes no new API calls, so the reported numbers stay stable and are never paid for twice.
-- Each result row in BigQuery (`answered`, `human_review`, `results_v2`) carries the `model` and the `run_id`; `generation_runs` and `eval_runs` keep one row per paid run with calls, tokens, cost and status.
-- Model: `claude-haiku-5-5` (set in `src/generation_config.py`; `ANTHROPIC_MODEL` in `.env` overrides it, and a model without a known price is refused). Every paid step has a hard budget cap.
+- Dataflow for streaming ingest.
+- Spanner or a graph API layer for serving answers and reviewer actions.
+- BigQuery VECTOR_SEARCH or a managed vector database instead of a local ChromaDB folder.
+- Orchestration and monitoring, with scheduled runs, alerts that reach a named owner, and reviewer corrections that flow back into the evaluation set.
