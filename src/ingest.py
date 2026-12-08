@@ -8,7 +8,7 @@ from pathlib import Path
 
 from google.cloud import bigquery
 
-from src.bq import ensure_dataset, get_client
+from src.bq import ensure_dataset, get_client, run_query, run_sql_file
 from src.clean import parse_file
 from src.config import get_settings
 
@@ -39,7 +39,24 @@ SCHEMAS = {
         F("reasons", "STRING", mode="REPEATED"),  # an array: one row can fail several checks
         F("ingested_at", "TIMESTAMP", mode="REQUIRED"),
     ],
+    "ingest_runs": [  # append-only run log: shows that reruns give the same counts
+        F("run_id", "STRING", mode="REQUIRED"),
+        F("started_at", "TIMESTAMP", mode="REQUIRED"),
+        F("raw", "INT64"),
+        F("staging", "INT64"),
+        F("quarantine", "INT64"),
+        F("clean", "INT64"),
+        F("duplicates_dropped", "INT64"),
+    ],
 }
+CLEAN_SQL = "sql/clean_questions.sql"
+COUNTS_SQL = """
+SELECT
+  (SELECT COUNT(*) FROM raw_lines)         AS raw,
+  (SELECT COUNT(*) FROM staging_questions) AS staging,
+  (SELECT COUNT(*) FROM quarantine)        AS quarantine,
+  (SELECT COUNT(*) FROM clean_questions)   AS clean
+"""
 
 
 def table_id(name: str) -> str:
@@ -67,11 +84,35 @@ def load_layers(client: bigquery.Client, path: Path = RAW_FILE) -> dict[str, int
     return counts
 
 
-def main() -> None:
-    client = get_client()
+def build_clean(client: bigquery.Client) -> None:
+    """Rebuild clean_questions from staging with SQL (dedupe by id, keep the first line)."""
+    run_sql_file(CLEAN_SQL, client)
+
+
+def table_counts(client: bigquery.Client) -> dict[str, int]:
+    """Rows per layer, counted by BigQuery, plus duplicates dropped between staging and clean."""
+    counts = run_query(COUNTS_SQL, client)[0]
+    counts["duplicates_dropped"] = counts["staging"] - counts["clean"]
+    return counts
+
+
+def run_pipeline(client: bigquery.Client | None = None, path: Path = RAW_FILE) -> dict[str, int]:
+    """Full run: parse -> load raw/staging/quarantine -> build clean -> log the run. Returns the counts."""
+    client = client or get_client()
     ensure_dataset(client)
-    for name, n in load_layers(client).items():
-        print(f"{name:<18} {n:>4} rows  (load job, WRITE_TRUNCATE)")
+    started = datetime.now(timezone.utc)
+    load_layers(client, path)
+    build_clean(client)
+    counts = table_counts(client)
+    run = {"run_id": started.strftime("run-%Y%m%dT%H%M%S"), "started_at": started.isoformat(), **counts}
+    load_rows(client, "ingest_runs", [run], bigquery.WriteDisposition.WRITE_APPEND)
+    return counts
+
+
+def main() -> None:
+    counts = run_pipeline()
+    print(f"raw {counts['raw']} -> staging {counts['staging']} + quarantine {counts['quarantine']}"
+          f" -> clean {counts['clean']} (duplicates dropped: {counts['duplicates_dropped']})")
 
 
 if __name__ == "__main__":

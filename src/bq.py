@@ -22,6 +22,17 @@ def ensure_dataset(client: bigquery.Client | None = None) -> bigquery.Dataset:
 
 
 def run_query(sql: str, client: bigquery.Client | None = None) -> list[dict]:
-    """Run standard SQL and return the rows as a list of dicts."""
+    """Run standard SQL and return the rows as a list of dicts.
+
+    The default dataset is ours, so SQL can say `staging_questions` instead of the full path.
+    """
     client = client or get_client()
-    return [dict(row) for row in client.query(sql).result()]
+    s = get_settings()
+    config = bigquery.QueryJobConfig(default_dataset=f"{s.project_id}.{s.dataset}")
+    return [dict(row) for row in client.query(sql, job_config=config).result()]
+
+
+def run_sql_file(path: str, client: bigquery.Client | None = None) -> list[dict]:
+    """Run a .sql file from the repo (e.g. sql/clean_questions.sql)."""
+    with open(path, encoding="utf-8") as f:
+        return run_query(f.read(), client)
