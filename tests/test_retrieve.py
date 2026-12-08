@@ -70,3 +70,16 @@ def test_bear_hours_newer_memo_before_old(strategy):
     assert "kb-05" in docs
     if "kb-04" in docs:
         assert docs.index("kb-05") < docs.index("kb-04")
+
+
+@needs_index
+def test_exclude_docs_hides_a_document():
+    r = retrieve("A visitor wants to give the lemurs some apple. Is that okay today?", "parent_child",
+                 exclude_docs=("kb-03",))
+    assert all(h.doc_id != "kb-03" for h in r.sources + r.dropped)
+
+
+def test_grounding_removes_every_doc_holding_the_fact():
+    from src.grounding import RULE, excluded_docs
+    assert excluded_docs(RULE["R06"]) == ("kb-04", "kb-05")  # memo, old doc, and gate hours
+    assert excluded_docs(RULE["R24"]) == ("kb-02", "kb-13")

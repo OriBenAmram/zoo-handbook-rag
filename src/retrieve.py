@@ -47,10 +47,14 @@ def load_parents() -> dict:
     return json.loads(PARENTS_PATH.read_text(encoding="utf-8"))
 
 
-def search(question: str, strategy: str, n: int = FETCH_K) -> list[Hit]:
-    """Nearest n search chunks by cosine similarity (Chroma returns distance = 1 - similarity)."""
+def search(question: str, strategy: str, n: int = FETCH_K, exclude_docs: tuple[str, ...] = ()) -> list[Hit]:
+    """Nearest n search chunks by cosine similarity (Chroma returns distance = 1 - similarity).
+
+    exclude_docs: pretend these documents are not in the index (grounding test, Phase 6).
+    """
     col = get_chroma().get_collection(collection_name(strategy))
-    res = col.query(query_embeddings=embed([question]), n_results=n,
+    where = {"doc_id": {"$nin": list(exclude_docs)}} if exclude_docs else None
+    res = col.query(query_embeddings=embed([question]), n_results=n, where=where,
                     include=["distances", "documents", "metadatas"])
     hits = []
     for cid, dist, text, m in zip(res["ids"][0], res["distances"][0], res["documents"][0], res["metadatas"][0]):
@@ -119,8 +123,9 @@ def order_by_date(hits: list[Hit]) -> list[Hit]:
     return ordered + [h for h in hits if h not in ordered]  # safety net: nothing is lost
 
 
-def retrieve(question: str, strategy: str, top_k: int = TOP_K, cutoff: float = CUTOFF) -> RetrievalResult:
+def retrieve(question: str, strategy: str, top_k: int = TOP_K, cutoff: float = CUTOFF,
+             exclude_docs: tuple[str, ...] = ()) -> RetrievalResult:
     """The whole retrieval step for one question and one strategy."""
-    kept, dropped = apply_cutoff(search(question, strategy), cutoff)
+    kept, dropped = apply_cutoff(search(question, strategy, exclude_docs=exclude_docs), cutoff)
     kept = to_parents(kept, strategy) if strategy == "parent_child" else dedupe(kept)
     return RetrievalResult(question, strategy, order_by_date(kept[:top_k]), dropped)
