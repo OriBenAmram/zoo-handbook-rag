@@ -92,9 +92,9 @@ Owner decisions: chunk size and overlap; parent size; metadata fields; embedding
 ### Phase 4 - RAG part 2: retrieval and augmentation
 Essence: for each question, find the most relevant chunks by meaning, then build the prompt the model will see: instruction + sources + the question.
 Owner decisions: top-k; similarity cutoff; how conflicting sources are handled (default: prefer the later `effective_date`).
-- [ ] Query embedding, semantic search, top-k (default 3), cutoff (default 0.40)
-- [ ] Parent-child: map each found child to its parent section
-- [ ] Filtering: drop weak or duplicate chunks; sort conflicting versions by `effective_date`
+- [x] Query embedding, semantic search, top-k (default 3), cutoff (default 0.40)
+- [x] Parent-child: map each found child to its parent section
+- [x] Filtering: drop weak or duplicate chunks; sort conflicting versions by `effective_date`
 - [ ] Context assembly with a source id next to each chunk
 - [ ] Prompt builder; print 5 full example prompts for the owner to read. The question date (from `ts`) must go into the prompt: some rules are day-dependent (e.g. lemurs, hippos on Tuesdays)
 
