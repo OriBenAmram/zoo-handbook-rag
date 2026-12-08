@@ -148,7 +148,7 @@ v2 used 36% more input tokens on these rows and cost $0.05 in total. The model n
 
 An LLM judge (Claude Haiku 5.5) decided whether each answer states the right fact. It agrees with a plain text match of the expected fact on 95.2% of the 544 judged rows.
 
-The golden set in [docs/golden_set.csv](docs/golden_set.csv) has 30 parent-child rows, labelled with AI assistance and confirmed by me. The evaluation agrees with my correctness labels on 29 of 30 rows. The LLM judge alone agrees on 18 of the 19 rows it judged. The one disagreement is Q-0224, where the judge was stricter than me. My hand-off labels match the answer key on 30 of 30. They match the system's actual route on 23 of 30, and all 7 misses are unnecessary hand-offs. The set is stratified at 5 rows per question type, so these numbers must not be extrapolated to the full set.
+The golden set in [docs/golden_set.csv](docs/golden_set.csv) has 30 parent-child rows, labelled with AI assistance and confirmed by me. The evaluation agrees with my correctness labels on 29 of 30 rows. The LLM judge alone agrees on 18 of the 19 rows it judged. The one disagreement is Q-0224, where the judge was stricter than me. My hand-off labels match the answer key on 30 of 30. They match the system's actual route on 23 of 30, and all 7 misses are unnecessary hand-offs. The labels come from the key facts in truth.csv, so this shows the pipeline is consistent, not independently validated. The set is stratified at 5 rows per question type, so these numbers must not be extrapolated to the full set.
 
 Acceptance check A1 says every automatic answer must contain the zoo-specific fact. It fails, because 70 of 423 automatic answers miss it. Check A2 says a rerun must not create duplicate rows. It passes.
 

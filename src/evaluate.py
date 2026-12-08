@@ -356,6 +356,7 @@ def golden_section(rows: list[dict]) -> list[str]:
     L = ["", "## Golden set: owner labels against the evaluation", "",
          f"{g['n']} parent-child rows, stratified at 5 per question type ({', '.join(f'{k} {v}' for k, v in sorted(g['per_type'].items()))}). "
          "Labelled with AI assistance against truth.csv, reviewed and confirmed by the owner. "
+         "The labels come from the key facts in truth.csv, so this shows the pipeline is consistent, not independently validated. "
          "**Stratified, so it must not be extrapolated to the full set.**", "",
          f"- Correctness: the evaluation agrees with the owner on {g['correct_agree']}/{g['n']} rows "
          "(for absent animals, 'correct' means the question was handed off).",

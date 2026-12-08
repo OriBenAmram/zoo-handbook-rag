@@ -143,7 +143,7 @@ Questions the handbook can answer (needs_person false) that were handed off anyw
 
 ## Golden set: owner labels against the evaluation
 
-30 parent-child rows, stratified at 5 per question type (A 5, B 5, C 5, absent 5, mixed 5, updated 5). Labelled with AI assistance against truth.csv, reviewed and confirmed by the owner. **Stratified, so it must not be extrapolated to the full set.**
+30 parent-child rows, stratified at 5 per question type (A 5, B 5, C 5, absent 5, mixed 5, updated 5). Labelled with AI assistance against truth.csv, reviewed and confirmed by the owner. The labels come from the key facts in truth.csv, so this shows the pipeline is consistent, not independently validated. **Stratified, so it must not be extrapolated to the full set.**
 
 - Correctness: the evaluation agrees with the owner on 29/30 rows (for absent animals, 'correct' means the question was handed off).
 - LLM judge alone (rows it judged): 18/19.
