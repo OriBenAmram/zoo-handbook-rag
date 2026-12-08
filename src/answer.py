@@ -12,12 +12,11 @@ and the run stops calling the model once spent passes BUDGET_USD.
 import argparse
 import hashlib
 import json
-import threading
-from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
+from src.budgeted import BudgetExceeded, load_cache, run_budgeted  # noqa: F401 (re-exported)
 from src.chunk_config import STRATEGIES
 from src.generate import cost_usd
 from src.generation_config import BUDGET_USD, MODEL, THRESHOLD, WORKERS
@@ -27,9 +26,6 @@ from src.validate import check, parse_output, route
 
 CACHE_PATH = Path("data/runs/results.jsonl")
 
-
-class BudgetExceeded(RuntimeError):
-    pass
 
 
 @dataclass
@@ -111,13 +107,6 @@ def answer_question(q: dict, strategy: str, generator, run_id: str = "adhoc") ->
     return task.result if task.prompt is None else finish(task, generator.generate(task.prompt), run_id)
 
 
-def load_cache(path: Path = CACHE_PATH) -> dict[str, dict]:
-    if not path.exists():
-        return {}
-    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-    return {r["key"]: r["result"] for r in rows}
-
-
 def run_all(questions: list[dict], generator, strategies=tuple(STRATEGIES), budget: float = BUDGET_USD,
             workers: int = WORKERS, cache_path: Path = CACHE_PATH, run_id: str | None = None) -> tuple[list[Result], dict]:
     """Every question x strategy. Cached prompts are reused; new calls run in parallel until the budget is passed.
@@ -126,51 +115,20 @@ def run_all(questions: list[dict], generator, strategies=tuple(STRATEGIES), budg
     """
     run_id = run_id or new_run_id()
     tasks = [prepare(q, s) for q in questions for s in strategies]
-    cache = load_cache(cache_path)
-    results, todo = [], []
     for t in tasks:
         if t.prompt is None:
             t.result.run_id = run_id
-            results.append(t.result)
-        elif t.key in cache:
-            results.append(Result(**cache[t.key]))
-        else:
-            todo.append(t)
-    stats = {"run_id": run_id, "rows": len(tasks), "no_source": sum(t.prompt is None for t in tasks),
-             "cache_hits": len(tasks) - len(todo) - sum(t.prompt is None for t in tasks),
-             "api_calls": 0, "spent_usd": 0.0, "status": "ok"}
-    lock = threading.Lock()
-    cache_path.parent.mkdir(parents=True, exist_ok=True)
+    to_call = [t for t in tasks if t.prompt is not None]
 
-    def call(t: Task) -> Result:
+    def call(t: Task) -> tuple[dict, float]:
         res = finish(t, generator.generate(t.prompt), run_id)
-        with lock:  # count, save to cache at once: nothing paid is ever lost
-            stats["api_calls"] += 1
-            stats["spent_usd"] += res.cost_usd
-            with cache_path.open("a", encoding="utf-8") as f:
-                f.write(json.dumps({"key": t.key, "result": asdict(res)}) + "\n")
-            if stats["api_calls"] % 25 == 0 or stats["api_calls"] == len(todo):
-                print(f"  {stats['api_calls']}/{len(todo)} calls, ${stats['spent_usd']:.4f}", flush=True)
-        return res
+        return asdict(res), res.cost_usd
 
-    pending, queue = set(), iter(todo)
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        while True:
-            while len(pending) < workers and stats["spent_usd"] <= budget:
-                t = next(queue, None)
-                if t is None:
-                    break
-                pending.add(pool.submit(call, t))
-            if not pending:
-                break
-            done, pending = wait(pending, return_when=FIRST_COMPLETED)
-            results += [f.result() for f in done]
-    if stats["spent_usd"] > budget:
-        stats["status"] = "budget_exceeded"
-        raise BudgetExceeded(f"spent ${stats['spent_usd']:.4f} > budget ${budget:.2f} after "
-                             f"{stats['api_calls']} calls; paid answers are cached in {cache_path}")
-    order = {(t.result.id, t.result.strategy): i for i, t in enumerate(tasks)}
-    return sorted(results, key=lambda r: order[(r.id, r.strategy)]), stats
+    records, s = run_budgeted(to_call, lambda t: t.key, call, budget, workers, cache_path)
+    called = {(r["id"], r["strategy"]): Result(**r) for r in records}
+    results = [called.get((t.result.id, t.result.strategy), t.result) for t in tasks]
+    stats = {"run_id": run_id, "rows": len(tasks), "no_source": len(tasks) - len(to_call), **s}
+    return results, stats
 
 
 # ---------------- BigQuery ----------------
@@ -227,7 +185,7 @@ def write_results(results: list[Result], summary: dict) -> dict[str, int]:
 # ---------------- CLI ----------------
 def dry_run(questions: list[dict]) -> None:
     """Retrieval only: how many model calls a full run needs and what it would cost (rough token estimate)."""
-    cache = load_cache()
+    cache = load_cache(CACHE_PATH)
     for s in STRATEGIES:
         tasks = [prepare(q, s) for q in questions]
         calls = [t for t in tasks if t.prompt is not None]

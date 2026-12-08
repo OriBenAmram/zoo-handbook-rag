@@ -38,10 +38,11 @@ def cost_usd(input_tokens: int, output_tokens: int) -> float:
 class ClaudeGenerator:
     """Calls the Anthropic Messages API with structured outputs (the reply must match OUTPUT_SCHEMA)."""
 
-    def __init__(self, model: str = MODEL):
+    def __init__(self, model: str = MODEL, schema: dict | None = None):
         import anthropic  # only needed for real runs
         self.client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY from the environment / .env
         self.model = model
+        self.schema = schema or OUTPUT_SCHEMA  # the judge passes its own schema
 
     def generate(self, prompt: dict) -> Generation:
         r = self.client.messages.create(
@@ -49,7 +50,7 @@ class ClaudeGenerator:
             max_tokens=MAX_TOKENS,
             system=prompt["system"],
             messages=[{"role": "user", "content": prompt["user"]}],
-            output_config={"effort": EFFORT, "format": {"type": "json_schema", "schema": OUTPUT_SCHEMA}},
+            output_config={"effort": EFFORT, "format": {"type": "json_schema", "schema": self.schema}},
         )
         text = "".join(b.text for b in r.content if b.type == "text")  # refusal / max_tokens: may be empty
         return Generation(text, r.usage.input_tokens, r.usage.output_tokens, r.model, r.stop_reason or "")
