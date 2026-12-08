@@ -95,7 +95,7 @@ Owner decisions: top-k; similarity cutoff; how conflicting sources are handled (
 - [x] Query embedding, semantic search, top-k (default 3), cutoff (default 0.40)
 - [x] Parent-child: map each found child to its parent section
 - [x] Filtering: drop weak or duplicate chunks; sort conflicting versions by `effective_date`
-- [ ] Context assembly with a source id next to each chunk
+- [x] Context assembly with a source id next to each chunk
 - [ ] Prompt builder; print 5 full example prompts for the owner to read. The question date (from `ts`) must go into the prompt: some rules are day-dependent (e.g. lemurs, hippos on Tuesdays)
 
 ### Phase 5 - Generation and validation
