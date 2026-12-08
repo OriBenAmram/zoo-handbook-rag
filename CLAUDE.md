@@ -67,16 +67,16 @@ Essence: get the repo, the cloud project and the credentials working, so every l
 ### Phase 1 - Define (from the owner's documents) and create the zoo and the questions
 Essence: record the problem and success exactly as the owner defined them, then invent the zoo and its questions, with a hidden answer key for measuring.
 Owner decisions: categories; the mix of question types.
-- [ ] Ask the owner for the problem statement, KPIs, targets and baseline; save verbatim to `docs/problem.md` and `docs/kpis.md`
-- [ ] `docs/domain.md`: the zoo, categories, the rules list and the three case types
-- [ ] Question generator: about 400 questions, each belonging to a case type (A, B, C, updated rule, absent animal, mixed)
-- [ ] Inject mess: missing fields, bad timestamps, duplicates, malformed rows (about 5%)
-- [ ] Separate `truth.csv`: per question the true category, the expected key fact, whether a person is needed, and the case type. Evaluation only, never fed to the model
+- [x] Ask the owner for the problem statement, KPIs, targets and baseline; save verbatim to `docs/problem.md` and `docs/kpis.md`
+- [x] `docs/domain.md`: the zoo, categories, the rules list and the three case types
+- [x] Question generator: about 400 questions, each belonging to a case type (A, B, C, updated rule, absent animal, mixed)
+- [x] Inject mess: missing fields, bad timestamps, duplicates, malformed rows (about 5%)
+- [x] Separate `truth.csv`: per question the true category, the expected key fact, whether a person is needed, and the case type. Evaluation only, never fed to the model
 
 ### Phase 2 - Ingest and clean
 Essence: turn the raw staff-form file into one clean table in BigQuery, safely and repeatably.
 Owner decisions: what counts as a bad row; how reruns avoid duplicates.
-- [ ] Parser and validation to one schema (id, ts, channel, text)
+- [ ] Parser and validation to one schema (id, ts, channel, text). Note: BigQuery load jobs fail on malformed JSON lines by default, so parse in Python first and quarantine bad lines
 - [ ] Bad rows go to a `quarantine` table with a reason
 - [ ] Load raw -> staging -> clean; rerun gives identical row counts (test it)
 
@@ -96,7 +96,7 @@ Owner decisions: top-k; similarity cutoff; how conflicting sources are handled (
 - [ ] Parent-child: map each found child to its parent section
 - [ ] Filtering: drop weak or duplicate chunks; sort conflicting versions by `effective_date`
 - [ ] Context assembly with a source id next to each chunk
-- [ ] Prompt builder; print 5 full example prompts for the owner to read
+- [ ] Prompt builder; print 5 full example prompts for the owner to read. The question date (from `ts`) must go into the prompt: some rules are day-dependent (e.g. lemurs, hippos on Tuesdays)
 
 ### Phase 5 - Generation and validation
 Essence: the model reads the prompt and returns a category, a confidence and an answer with citations. Code then checks it and sends doubtful ones to a person.

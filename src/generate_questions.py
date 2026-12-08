@@ -31,6 +31,16 @@ RUNNING_EXAMPLE_ID = "Q-0412"
 RUNNING_EXAMPLE = {"ts": "2026-11-17T09:12:03Z", "channel": CHANNEL, "subject": "Lemur feeding",
                    "body": "A visitor wants to give the lemurs some apple. Is that okay today?"}
 RESERVED_IDS = {"Q-0412", "Q-0413"}
+# The running example's bad row (missing body + unparseable timestamp).
+BAD_ROW_ID = "Q-0413"
+BAD_ROW = {"ts": "14/11/26 ??", "channel": CHANNEL, "subject": "", "body": None}
+
+# Mess plan, ~5% of lines. Broken rows are EXTRA questions on top of the n clean ones;
+# duplicates are extra copies of clean lines. "duplicated" ids are still answerable.
+MESS_PLAN = {"missing_body": 3, "missing_subject": 2, "bad_ts": 5, "malformed": 4, "duplicated": 4}
+# (+ Q-0413 as a 4th missing-body row, + the second Q-0412 as a 5th duplicate)
+BAD_TIMESTAMPS = ["2026-13-45T99:00:00Z", "yesterday morning", "", "31/11/2026 25:61", "N/A"]
+BROKEN_MESS = {"missing_body", "missing_subject", "bad_ts", "malformed", "missing_body+bad_ts"}
 
 STAFF_NAMES = ["Dana", "Yossi", "Maya", "Omer", "Noa", "Avi", "Tamar", "Eitan", "Shira", "Sam", "Priya", "Tom"]
 GREETINGS = ["Hi, ", "Hey team, ", "Morning! ", "Quick one: ", "Hello, "]
@@ -124,6 +134,55 @@ def build_questions(n: int, rng: random.Random, mix: dict[str, float] = CASE_TYP
     return records
 
 
+def inject_mess(records: list[Record], rng: random.Random, mix: dict[str, float] = CASE_TYPE_MIX) -> list[Record]:
+    """Add broken extra rows and mark some clean rows for duplication. Truth records what was done."""
+    by_type = rules_by_case_type()
+    types, weights = list(mix), list(mix.values())
+
+    def extra(mess_type: str) -> Record:
+        rec = make_question(rng.choice(by_type[rng.choices(types, weights)[0]]), rng)
+        rec.truth["mess_type"] = mess_type
+        return rec
+
+    out = list(records)
+    for variant in range(MESS_PLAN["missing_body"]):
+        rec = extra("missing_body")
+        if variant == 0:
+            rec.raw["body"] = None
+        elif variant == 1:
+            del rec.raw["body"]
+        else:
+            rec.raw["body"] = "   "
+        out.append(rec)
+    for variant in range(MESS_PLAN["missing_subject"]):
+        rec = extra("missing_subject")
+        if variant == 0:
+            rec.raw["subject"] = ""
+        else:
+            del rec.raw["subject"]
+        out.append(rec)
+    for bad in BAD_TIMESTAMPS[: MESS_PLAN["bad_ts"]]:
+        rec = extra("bad_ts")
+        rec.raw["ts"] = bad
+        out.append(rec)
+    for variant in range(MESS_PLAN["malformed"]):
+        rec = extra("malformed")
+        rec.extra["malformed"] = variant
+        out.append(rec)
+
+    # The running example's bad row: no underlying question, so the truth is empty.
+    empty = {c: "" for c in TRUTH_COLUMNS if c != "id"}
+    out.append(Record(raw=dict(BAD_ROW), truth={**empty, "mess_type": "missing_body+bad_ts"},
+                      sort_ts="2026-11-14T00:00:00Z", fixed_id=BAD_ROW_ID))
+
+    # Duplicates: the running example plus a few random clean rows get sent twice.
+    clean = [r for r in records if r.fixed_id != RUNNING_EXAMPLE_ID]
+    for rec in [next(r for r in records if r.fixed_id == RUNNING_EXAMPLE_ID)] + rng.sample(clean, MESS_PLAN["duplicated"]):
+        rec.extra["duplicate"] = True
+        rec.truth["mess_type"] = "duplicated"
+    return out
+
+
 def assign_ids(records: list[Record]) -> list[Record]:
     """Ids follow submission time (Q-0001, Q-0002, ...); fixed ids keep their number."""
     free = (f"Q-{i:04d}" for i in range(1, 10_000) if f"Q-{i:04d}" not in RESERVED_IDS)
@@ -134,15 +193,29 @@ def assign_ids(records: list[Record]) -> list[Record]:
 
 
 def to_line(rec: Record) -> str:
-    """Serialize one record as a JSON line."""
-    return json.dumps({"id": rec.id, **rec.raw}, ensure_ascii=False)
+    """Serialize one record as a JSON line; malformed records get broken JSON on purpose."""
+    line = json.dumps({"id": rec.id, **rec.raw}, ensure_ascii=False)
+    variant = rec.extra.get("malformed")
+    if variant == 0:
+        return line[: len(line) // 2]  # truncated mid-way
+    if variant == 1:
+        return str({"id": rec.id, **rec.raw})  # Python dict with single quotes, not JSON
+    if variant == 2:
+        return line[:-1] + ", }"  # trailing comma
+    if variant == 3:
+        return line + " <<sent from my phone>>"  # junk after the object
+    return line
 
 
 def generate(n: int, seed: int) -> tuple[list[str], list[dict]]:
-    """Build everything in memory: raw JSONL lines and truth rows."""
+    """Build everything in memory: raw JSONL lines (with mess) and truth rows (one per id)."""
     rng = random.Random(seed)
-    records = assign_ids(build_questions(n, rng))
-    return [to_line(r) for r in records], [r.truth for r in records]
+    records = assign_ids(inject_mess(build_questions(n, rng), rng))
+    lines = [to_line(r) for r in records]
+    for rec in [r for r in records if r.extra.get("duplicate")]:
+        line = to_line(rec)
+        lines.insert(rng.randint(lines.index(line) + 1, len(lines)), line)  # resent later
+    return lines, [r.truth for r in records]
 
 
 def write_outputs(lines: list[str], truth: list[dict], raw_path: Path = RAW_PATH,
@@ -152,7 +225,9 @@ def write_outputs(lines: list[str], truth: list[dict], raw_path: Path = RAW_PATH
         p.mkdir(parents=True, exist_ok=True)
     raw_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     _write_csv(truth_path, truth)
-    sample_lines = lines[:sample_size]
+    # Sample: the first lines, plus the running example rows (Q-0412 twice, Q-0413).
+    special = [ln for ln in lines if '"Q-0412"' in ln or "'Q-0412'" in ln or '"Q-0413"' in ln]
+    sample_lines = lines[: sample_size - len(special)] + special
     sample_ids = {t["id"] for t in truth if any(f'"{t["id"]}"' in ln for ln in sample_lines)}
     (sample_dir / "staff_form_sample.jsonl").write_text("\n".join(sample_lines) + "\n", encoding="utf-8")
     _write_csv(sample_dir / "truth_sample.csv", [t for t in truth if t["id"] in sample_ids])
@@ -167,13 +242,16 @@ def _write_csv(path: Path, rows: list[dict]) -> None:
 
 def summarize(lines: list[str], truth: list[dict]) -> str:
     """Counts per case type, per category, and per mess type."""
-    clean = [t for t in truth if not t["mess_type"]]
+    clean = [t for t in truth if t["mess_type"] not in BROKEN_MESS]
+    mess = Counter(t["mess_type"] for t in truth if t["mess_type"] in BROKEN_MESS)
+    dup_lines = len(lines) - len(truth)
+    messy = sum(mess.values()) + dup_lines
     parts = [
-        f"raw lines: {len(lines)} | unique ids: {len(truth)} | clean: {len(clean)}",
+        f"raw lines: {len(lines)} | unique ids: {len(truth)} | clean ids: {len(clean)}",
         f"case types (clean): {dict(Counter(t['case_type'] for t in clean))}",
         f"categories (clean): {dict(Counter(t['true_category'] for t in clean))}",
         f"needs person (clean): {sum(t['needs_person'] == 'true' for t in clean)}",
-        f"mess: {dict(Counter(t['mess_type'] for t in truth if t['mess_type']))}",
+        f"mess: {dict(mess)} + duplicate lines: {dup_lines} -> {messy}/{len(lines)} = {messy / len(lines):.1%}",
     ]
     return "\n".join(parts)
 
