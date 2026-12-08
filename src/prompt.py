@@ -13,7 +13,7 @@ SYSTEM_PROMPT = f"""You answer questions from zoo staff using ONLY the handbook 
 
 Rules:
 1. Use only facts written in the sources. Do not use general knowledge about animals or zoos.
-2. If the sources do not answer the question (for example, an animal the sources never mention), answer exactly "{NOT_FOUND_ANSWER}", cite nothing, and give confidence 0.2 or lower.
+2. If the sources do not answer the question (for example, an animal the sources never mention), answer exactly "{NOT_FOUND_ANSWER}", cite nothing, and give confidence 0.2 or lower. If the sources do not mention the animal or topic asked about, answer not found, even if you know the answer from general knowledge.
 3. Some rules depend on the day or time. Use the date and time the question was asked, given with the question.
 4. If two sources disagree, follow the one with the later effective date and cite it. A source marked "superseded" is outdated on the point where the newer one differs.
 5. Read each source to the end: exceptions often sit in the last paragraph.
